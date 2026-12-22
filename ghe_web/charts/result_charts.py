@@ -18,7 +18,8 @@ def _series_color(series: list[str]) -> alt.Color:
     """Colours by the English series name; the legend shows the names in the current language."""
     return alt.Color("Series:N", scale=alt.Scale(domain=[t(s) for s in series],
                                                  range=[SERIES_COLORS.get(s, "#555") for s in series]),
-                     legend=alt.Legend(orient="top", title=None, columns=2, labelLimit=260))
+                     # one row up to three series (a phone shows one per row, look._for_phone)
+                     legend=alt.Legend(orient="top", title=None, columns=min(len(series), 3), labelLimit=260))
 
 
 def _translate_series(data: pd.DataFrame) -> pd.DataFrame:
@@ -234,7 +235,7 @@ def energy_balance_chart(df: pd.DataFrame) -> alt.Chart:
     line = pd.DataFrame({"Month": months, "Energy": (df["Injection"] - df["Extraction"]).astype(float).to_list(),
                          "Type": [net] * 12})
     colour = alt.Color("Type:N", scale=alt.Scale(domain=[ext, inj, net], range=[EXTRACTION, INJECTION, NEUTRAL]),
-                       legend=alt.Legend(orient="top", title=None, labelLimit=300, columns=1))
+                       legend=alt.Legend(orient="top", title=None, labelLimit=300, columns=3))
     x = alt.X("Month:N", sort=month_order(), title=None, axis=alt.Axis(labelAngle=0))
     tip = [alt.Tooltip("Month:N", title=t("Month")), alt.Tooltip("Type:N", title=" "),
            alt.Tooltip("Energy:Q", format=",.1f", title="MWh")]

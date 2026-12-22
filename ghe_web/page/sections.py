@@ -52,9 +52,10 @@ def hidden_in_simple(page: Page, section) -> bool:
     return page.simple and len(keys) == 1 and not section.variant(keys[0]).properties
 
 
-def section_inputs(page: Page, section) -> tuple[SectionInput, object]:
-    """Draws one section and returns its values and where its drawing goes (or None)."""
-    with st.container(border=True):
+def section_inputs(page: Page, section, border: bool = True) -> tuple[SectionInput, object]:
+    """Draws one section and returns its values and where its drawing goes (or None). ``border=False``: inside
+    another card (the calculation method in the "Typical values" card of Simple mode)."""
+    with st.container(border=border):
         chosen = page.start.get(section.key) or SectionInput(section.variant().key, section.variant().defaults())
         variant = section.variant(chosen.variant)
         # descriptions sit behind the question marks, so the page shows the fields only
@@ -75,7 +76,7 @@ def section_inputs(page: Page, section) -> tuple[SectionInput, object]:
         values = variant.defaults()
         if variant.key == chosen.variant:
             values.update(chosen.values)
-        simple = [p for p in variant.properties if p.kind not in ("monthly", "points", "hourly", "layers")
+        simple = [p for p in variant.properties if p.kind not in ("monthly", "points", "lengths", "hourly", "layers")
                   and not (page.simple and (section.key, p.key) in guidance.SIMPLE_HIDDEN)]
         layer_props = [p for p in variant.properties if p.kind == "layers"]
         point_props = [p for p in variant.properties if p.kind == "points"]
@@ -87,18 +88,24 @@ def section_inputs(page: Page, section) -> tuple[SectionInput, object]:
         form_col, drawing_col = st.columns([3, 2], gap="large") if side else (st.container(), None)
         prefix = f"{page.gen}.{section.key}.{variant.key}"
         with form_col:
-            preset_pickers(variant, prefix, values)
+            lead = preset_pickers(variant, prefix, values)  # drop-downs share the grid with the fields
             for prop in hourly_props:
                 values[prop.key] = hourly_input(prop, values[prop.key], f"{prefix}.{prop.key}")
+            length_props = [p for p in variant.properties if p.kind == "lengths"]
             for prop in point_props:
-                values[prop.key] = points_input(prop, values[prop.key], f"{prefix}.{prop.key}")
+                if length_props:  # positions and individual lengths in one table
+                    values[prop.key], values[length_props[0].key] = points_input(
+                        prop, values[prop.key], f"{prefix}.{prop.key}", values[length_props[0].key])
+                else:
+                    values[prop.key] = points_input(prop, values[prop.key], f"{prefix}.{prop.key}")
             # Simple mode: specialist fields under "More options" (still read and used); Expert: all in line.
             # Simple: fields a drop-down fills in (rock type, pipe, grout, ...) go under "More options" too
             filled = {k for group in variant.presets for option in group.options.values() for k in option}
             basic = [p for p in simple if not page.simple or not (guidance.is_advanced(section.key, p.key) or
                                                                   p.key in filled)]
             more = [p for p in simple if p not in basic]
-            field_grid(basic, values, prefix, (2 if side else 3) if page.simple else (3 if side else 4), not side)
+            field_grid(basic, values, prefix, (2 if side else 3) if page.simple else (3 if side else 4), not side,
+                       lead)
             if more:
                 with st.expander(t("More options ({n})", n=len(more)), icon=":material/tune:"):
                     field_grid(more, values, prefix, 2 if side else 3, not side)
@@ -118,9 +125,9 @@ def section_inputs(page: Page, section) -> tuple[SectionInput, object]:
     return SectionInput(variant.key, values), target
 
 
-def read_section(page: Page, section, step: str) -> None:
+def read_section(page: Page, section, step: str, border: bool = True) -> None:
     """Draws a section, keeps its values and remembers where its drawing goes."""
-    page.inputs[section.key], target = section_inputs(page, section)
+    page.inputs[section.key], target = section_inputs(page, section, border)
     page.section_step[section.key] = step
     # Drawn later because some drawings use other sections too
     # (the borehole picture needs the radius from "Borefield").
@@ -162,6 +169,10 @@ def read_steps(page: Page, grouped: dict[str, list]) -> None:
             if step == page.steps["Site"] and "site_plan_done" in st.session_state:
                 st.success(t("Borefield set to an irregular field with the {n} positions from the site plan.",
                              n=st.session_state.pop("site_plan_done")), icon=":material/check_circle:")
+            if step == page.steps["Site"] and "layout_done" in st.session_state:
+                st.success(t("Borefield set to an irregular field with the {n} positions of the layout found. Size "
+                             "it again for the results of this layout.", n=st.session_state.pop("layout_done")),
+                           icon=":material/check_circle:")
             if step == page.steps["Borehole"] and "well_plan_done" in st.session_state:
                 st.success(t("Wells set from the site plan: {p} production and {i} injection well(s), {d:.0f} m apart, "
                              "{b:.0f} m to the parcel border downstream.", **st.session_state.pop("well_plan_done")),
@@ -169,7 +180,9 @@ def read_steps(page: Page, grouped: dict[str, list]) -> None:
             # Simple: the calculation method stays asked; the borehole, fluid and limits go in the typical values card
             typical = [x for x in sections
                        if page.simple and x.group in ("Borehole", "Design") and x.key != "calculation"]
-            for section in [x for x in sections if x not in typical]:
+            # Simple: the calculation method is asked at the top of the typical values card, not in a card of its own
+            in_card = [x for x in sections if typical and x.key == "calculation"]
+            for section in [x for x in sections if x not in typical and x not in in_card]:
                 if hidden_in_simple(page, section):
                     chosen = page.start.get(section.key)
                     key_ = variant_choices(page, section, chosen.variant if chosen else section.variant().key)[0]
@@ -177,14 +190,19 @@ def read_steps(page: Page, grouped: dict[str, list]) -> None:
                                                             else section.variant(key_).defaults())
                     continue
                 read_section(page, section, step)
-            if typical:  # Simple: one card with typical values, opened to change them
-                st.markdown(look.section_heading("typical", t("Typical values")), unsafe_allow_html=True, help=t(
-                    "These inputs start with values that suit most projects. Open the card to change them; Expert at "
-                    "the top shows them as steps of their own."))
-                summary_slot = st.empty()
-                with st.expander(t("Change the typical values"), icon=":material/tune:"):
-                    for section in typical:
-                        read_section(page, section, step)
+            if typical:  # Simple: one card with the calculation method and the typical values, opened to change them
+                with st.container(border=True, key="typical_card"):
+                    for section in in_card:
+                        read_section(page, section, step, border=False)
+                    if in_card:
+                        st.divider()
+                    st.markdown(look.section_heading("typical", t("Typical values")), unsafe_allow_html=True, help=t(
+                        "These inputs start with values that suit most projects. Open the card to change them; "
+                        "Expert at the top shows them as steps of their own."))
+                    summary_slot = st.empty()
+                    with st.expander(t("Change the typical values"), icon=":material/tune:"):
+                        for section in typical:
+                            read_section(page, section, step)
                 page.typical_cards.append((summary_slot, typical))
             steps.next_step_button(page, step)
 
@@ -230,7 +248,7 @@ def finish(page: Page) -> None:
         aquifer_from_layers(page)
     page.current_json = model.to_json(page.inputs)
     for slot, sections in page.typical_cards:
-        with slot.container(border=True):
+        with slot.container():
             st.markdown(typical_summary(page, sections))
     for target, section_key, variant_key in page.pending_drawings:
         if section_key in page.errors or "borefield" in page.errors:

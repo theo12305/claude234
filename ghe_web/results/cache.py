@@ -10,13 +10,43 @@ from ghe_web.i18n import t
 
 __all__ = ["cached_size", "cached_sensitivity", "cached_optimisation", "cached_load_optimisation",
            "cached_ground_map", "cached_sweep", "cached_uniform", "cached_borehole_map", "load_optimisation_done",
-           "sensitivity_table", "layout_table"]
+           "sensitivity_table", "layout_table", "cached_resolved", "store_result", "result_source", "up_to_date"]
+
+
+@st.cache_resource(max_entries=8, ttl="2h", show_spinner=False)
+def cached_size(project_json: str) -> model.SizingResult:
+    """Sizing is cached on the exact inputs, so going back to earlier inputs is instant. An hourly result holds about
+    15 MB, so the cache keeps the last 8 results for two hours (a re-size of the same field is quick anyway, as the
+    g-functions are kept: ghe_web/core/gfunctions.py)."""
+    return model.size(model.from_json(project_json)[1])
 
 
 @st.cache_resource(max_entries=16, show_spinner=False)
-def cached_size(project_json: str) -> model.SizingResult:
-    """Sizing is cached on the exact inputs, so going back to earlier inputs is instant."""
-    return model.size(model.from_json(project_json)[1])
+def cached_resolved(project_json: str) -> str:
+    """The project that is actually sized: for "Size the number of boreholes" the one with the field found (the
+    length is then sized as usual), otherwise the project itself."""
+    inputs = model.from_json(project_json)[1]
+    if inputs["calculation"].variant != "size_count":
+        return project_json
+    return model.to_json(model.resolve_count(inputs))
+
+
+def store_result(sized_json: str, source_json: str) -> None:
+    """Remembers the result and the inputs on the page it was calculated for (they differ when the number of
+    boreholes was sized)."""
+    st.session_state.result_json = sized_json
+    st.session_state.result_for = (sized_json, source_json)
+
+
+def result_source() -> str | None:
+    """The inputs on the page the current result belongs to."""
+    sized = st.session_state.get("result_json")
+    pair = st.session_state.get("result_for")
+    return pair[1] if pair and pair[0] == sized else sized
+
+
+def up_to_date(current_json: str) -> bool:
+    return "result_json" in st.session_state and result_source() == current_json
 
 
 @st.cache_resource(max_entries=8, show_spinner=False)
@@ -34,7 +64,7 @@ def cached_load_optimisation(project_json: str, objective: str) -> dict | None:
     return analysis.load_optimisation(cached_size(project_json), objective)
 
 
-@st.cache_resource(max_entries=16, show_spinner=False)
+@st.cache_resource(max_entries=8, ttl="2h", show_spinner=False)
 def cached_ground_map(project_json: str, years: float | None = None) -> dict | None:
     return analysis.ground_temperature_map(cached_size(project_json), years=years)
 
@@ -64,7 +94,7 @@ def sensitivity_table(sens: pd.DataFrame) -> pd.DataFrame:
 
 
 def layout_table(table: pd.DataFrame) -> pd.DataFrame:
-    table = table.copy()
+    table = table.drop(columns=["points"], errors="ignore")
     table["Layout"] = table["Layout"].map(t)
     return table.rename(columns=t)
 

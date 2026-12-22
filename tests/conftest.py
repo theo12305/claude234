@@ -3,7 +3,7 @@ import pytest
 
 SLOW = {"test_app_views.py", "test_hourly.py"}
 SLOW_TESTS = {"test_sensitivity", "test_excel_workbook", "test_curve_changes_the_design", "test_zip_bundle",
-              "test_pdf_report", "test_reports"}
+              "test_pdf_report", "test_reports", "test_size_the_number_of_boreholes_for_a_maximum_length"}
 
 
 def pytest_configure(config):

@@ -87,7 +87,9 @@ def test_custom_field_matches_rectangular_field():
     custom = model.size(_custom_inputs(grid))
     rectangular = model.size(model.default_inputs())
     assert custom.number_of_boreholes == 120
-    assert custom.borehole_length == pytest.approx(rectangular.borehole_length, rel=1e-3)
+    # the second sizing starts from the g-functions of the first (same positions, ghe_web/core/gfunctions.py), so
+    # the two agree within GHEtool's interpolation tolerance
+    assert custom.borehole_length == pytest.approx(rectangular.borehole_length, rel=1e-2)
 
 
 def test_irregular_example_field_sizes():

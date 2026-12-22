@@ -20,22 +20,53 @@ def use_site_plan(points) -> None:
     st.rerun()
 
 
+def use_layout(points, length: float) -> None:
+    """Called from the layout search (Further analysis): the borefield becomes an irregular field with these
+    positions and the length found as start value."""
+    st.session_state.layout_points = (points, length)
+    st.rerun()
+
+
+def _irregular_field(page: Page, pts) -> dict:
+    """Values of an irregular borefield with these positions, moved to start at (0, 0); length, buried depth and
+    radius as entered."""
+    x0, y0 = min(x for x, _ in pts), min(y for _, y in pts)
+    borefield = page.inputs["borefield"]
+    values = dict(borefield.values) if borefield.variant == "custom" else \
+        {**input_registry.get("borefield").variant("custom").defaults(),
+         **{k: v for k, v in borefield.values.items() if k in ("H", "D", "r_b_mm")}}
+    values["points"] = tuple((round(x - x0, 2), round(y - y0, 2)) for x, y in pts)
+    values["lengths"] = ()  # new positions: one common length
+    return values
+
+
+def _take_field(page: Page, values: dict, **inputs) -> None:
+    st.session_state.project = (page.name, {**page.inputs, "borefield": SectionInput("custom", values), **inputs})
+    st.session_state.generation += 1
+    st.session_state.goto_step = "Site"
+    st.rerun()
+
+
 def apply_site_plan(page: Page) -> None:
-    """After "Use in the sizing" on the site plan: the borefield becomes an irregular field with its positions."""
+    """After "Use in the sizing" on the site plan: the borefield becomes an irregular field with its positions.
+    After "Use this layout" in the layout search: the same with the positions of that layout."""
     if "site_plan_points" in st.session_state:
         pts = st.session_state.pop("site_plan_points")
+        values = _irregular_field(page, pts)
         x0, y0 = min(x for x, _ in pts), min(y for _, y in pts)
-        borefield = page.inputs["borefield"]
-        values = dict(borefield.values) if borefield.variant == "custom" else \
-            {**input_registry.get("borefield").variant("custom").defaults(),
-             **{k: v for k, v in borefield.values.items() if k in ("H", "D", "r_b_mm")}}
-        values["points"] = tuple((round(x - x0, 2), round(y - y0, 2)) for x, y in pts)
         st.session_state.site_plan_origin = ((x0, y0), values["points"])  # the material list plan draws the buildings
-        st.session_state.project = (page.name, {**page.inputs, "borefield": SectionInput("custom", values)})
-        st.session_state.generation += 1
-        st.session_state.goto_step = "Site"
         st.session_state.site_plan_done = len(pts)
-        st.rerun()
+        _take_field(page, values)
+    if "layout_points" in st.session_state:
+        pts, length = st.session_state.pop("layout_points")
+        values = _irregular_field(page, pts)
+        values["H"] = round(length, 1)
+        st.session_state.layout_done = len(pts)
+        calculation = page.inputs.get("calculation")
+        # the layout is a number of boreholes already: size its length (a given length is checked as it is)
+        keep = {"calculation": SectionInput("size", {})} if calculation is not None and \
+            calculation.variant == "size_count" else {}
+        _take_field(page, values, **keep)
 
 
 

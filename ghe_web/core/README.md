@@ -5,6 +5,7 @@ No Streamlit code here, so everything can be tested and reused on its own (for e
 | File          | What it does                                                                                     |
 |---------------|--------------------------------------------------------------------------------------------------|
 | `model.py`    | turns the inputs into a GHEtool `Borefield`, sizes or checks it, saves and opens project files    |
+| `gfunctions.py` | keeps the g-functions between sizings of the same field; one sizing at a time               |
 | `analysis.py` | after the sizing: key results, hydraulics, sensitivity, layout and load optimisation, ground map  |
 | `checks.py`   | the design check: every input and result check, marked problem, warning or fine                   |
 | `catalog.py`  | typical values (rock, grout, pipes, drilling diameters, fluids, load profiles), like EED's databases |

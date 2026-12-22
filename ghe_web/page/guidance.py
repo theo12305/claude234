@@ -23,7 +23,7 @@ HEAT_SOURCES = {"closed": ("all_inclusive", "Borehole heat exchangers",
 ADVANCED = {
     ("borefield", "D"), ("borefield", "r_b_mm"),
     ("pipe", "k_p"), ("pipe", "D_s_mm"),
-    ("flow", "pump_efficiency"), ("flow", "pump_hours"),
+    ("flow", "pump_efficiency"), ("flow", "pump_hours"), ("flow", "series_factor"), ("flow", "min_flow_percentage"),
     ("load", "peak_extraction_hours"), ("load", "peak_injection_hours"), ("load", "scop_dhw"),
     ("aquifer", "alpha_l"), ("aquifer", "alpha_t"), ("aquifer", "direction"),
     ("wells", "well_loss"), ("wells", "reserve"), ("wells", "losses_m"), ("wells", "pump_efficiency"),

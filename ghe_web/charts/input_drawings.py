@@ -121,7 +121,8 @@ def borehole_log(rows: list[dict], length: float, buried: float = 0.0, title: st
     end = buried + length
     deepest = max(end, float(rows[-1]["top"]) + 2) * 1.12  # the last layer continues downwards
     plt.rcParams["hatch.linewidth"] = 0.5
-    fig, (ax, axk) = plt.subplots(1, 2, figsize=size, sharey=True, gridspec_kw={"width_ratios": [1.5, 1]})
+    # the names of the layers sit right of the column inside the left plot, so they never run into the right one
+    fig, (ax, axk) = plt.subplots(1, 2, figsize=size, sharey=True, gridspec_kw={"width_ratios": [2.3, 1]})
     for i, r in enumerate(rows):
         top = float(r["top"])
         bottom = float(r["bottom"]) if i < len(rows) - 1 else deepest
@@ -134,7 +135,7 @@ def borehole_log(rows: list[dict], length: float, buried: float = 0.0, title: st
                                    edgecolor="#00000055", linewidth=0.5))
         if bottom - top > deepest * 0.025:
             label = name + fmt("\n{k:.1f} W/(m·K)", k=float(r["k_s"])) if bottom - top > deepest * 0.06 else name
-            ax.text(1.06, (top + bottom) / 2, label, va="center", fontsize=7.5, clip_on=False)
+            ax.text(1.06, (top + bottom) / 2, label, va="center", fontsize=8.5, clip_on=False)
         axk.plot([float(r["k_s"])] * 2, [top, bottom], color="#2e86ab", linewidth=2)
         if i:
             axk.plot([float(rows[i - 1]["k_s"]), float(r["k_s"])], [top, top], color="#2e86ab", linewidth=1)
@@ -150,9 +151,9 @@ def borehole_log(rows: list[dict], length: float, buried: float = 0.0, title: st
         ax.text(-0.04, groundwater, t("GW ▽"), fontsize=7, color="#1565c0", va="center", ha="right")
     k_avg, _ = predict.effective(rows, length, buried)
     axk.axvline(k_avg, color="#d1495b", linestyle="--", linewidth=1.2)
-    axk.text(k_avg, deepest * 0.01, t(" average {k:.2f}", k=k_avg), color="#d1495b", fontsize=7.5, va="top")
+    axk.text(k_avg, deepest * 0.01, t(" average {k:.2f}", k=k_avg), color="#d1495b", fontsize=8.5, va="top")
     axk.axhspan(buried, end, color="#f2f2f2", zorder=0)
-    ax.set_xlim(-0.1, 1)
+    ax.set_xlim(-0.1, 2.1)
     ax.set_ylim(deepest, 0)
     ax.set_xticks([])
     ax.set_ylabel(t("Depth below ground [m]"))
@@ -164,7 +165,7 @@ def borehole_log(rows: list[dict], length: float, buried: float = 0.0, title: st
     axk.grid(True)
     ax.set_title(title or t("Ground layers"))
     fig.tight_layout()
-    fig.subplots_adjust(wspace=0.75)
+    fig.subplots_adjust(wspace=0.12)
     return fig
 
 

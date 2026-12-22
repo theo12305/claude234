@@ -171,15 +171,15 @@ def ocr_text(content: bytes) -> str:
     """The text in a picture (PNG, JPEG, GIF, TIFF), German language model, page read as one column of lines."""
     import subprocess
     import tempfile
-    if not ocr_available():
-        raise ReadError(t("Text recognition (Tesseract) is not installed on this server, so pictures cannot be "
-                          "read. Type the layers into the box instead."))
     from PIL import Image
-    try:
+    try:  # a broken picture first: that message helps more than a missing Tesseract
         image = Image.open(io.BytesIO(content))
         image.load()
     except Exception as exc:
         raise ReadError(t("This picture could not be opened ({error}).", error=type(exc).__name__)) from exc
+    if not ocr_available():
+        raise ReadError(t("Text recognition (Tesseract) is not installed on this server, so pictures cannot be "
+                          "read. Type the layers into the box instead."))
     image = image.convert("L")
     if image.width < 1600:  # small pictures read better enlarged
         f = 1600 / image.width

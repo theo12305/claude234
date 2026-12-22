@@ -11,6 +11,7 @@ the stored lengths still match the sizing.
 from __future__ import annotations
 
 import copy
+import functools
 import json
 import pathlib
 from dataclasses import dataclass, field
@@ -253,8 +254,35 @@ def regeneration_study(inputs: dict[str, SectionInput], shares=(0.0, 0.25, 0.5, 
     return pd.DataFrame(rows)
 
 
+def borehole_study(inputs: dict[str, SectionInput]) -> dict:
+    """Borehole resistance and required length for three grouts and four flow rates (Explore > Borehole)."""
+    out = {"grout": [], "flow": []}
+    for kg in (0.8, 1.6, 2.4):
+        trial = copy.deepcopy(inputs)
+        trial["pipe"].values["k_g"] = kg
+        r = model.size(trial)
+        out["grout"].append({"Value": kg, "Rb": r.borehole_resistance, "Length": r.borehole_length})
+    base = float(inputs["flow"].values["mfr"])
+    for factor in (0.4, 0.7, 1.0, 1.5):
+        trial = copy.deepcopy(inputs)
+        trial["flow"].values["mfr"] = round(base * factor, 3)
+        r = model.size(trial)
+        out["flow"].append({"Value": round(base * factor, 3), "Rb": r.borehole_resistance, "Length": r.borehole_length,
+                            "Re": r.reynolds})
+    return out
+
+
 def stored() -> dict:
-    """The precomputed lengths and sensitivities (examples.json), or {} when missing."""
+    """The precomputed lengths, sensitivities and studies (examples.json), or {} when missing. Read once per change
+    of the file."""
+    try:
+        return _read_stored(DATA.stat().st_mtime_ns)
+    except OSError:
+        return {}
+
+
+@functools.lru_cache(maxsize=1)
+def _read_stored(_mtime: int) -> dict:
     try:
         return json.loads(DATA.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -266,5 +294,10 @@ def compute(project: Project) -> dict:
     inputs = project.inputs()
     result = model.size(inputs)
     sens = {f"{p.section}.{p.key}": sensitivity(inputs, p) for p in PARAMETERS}
+    studies = {f"{p.section}.{p.key}": study(inputs, p, study_values(inputs, p, n=7)).to_dict("records")
+               for p in PARAMETERS}
     return {"length": round(result.borehole_length, 2),
-            "sensitivity": {k: (None if v is None else round(v, 4)) for k, v in sens.items()}}
+            "sensitivity": {k: (None if v is None else round(v, 4)) for k, v in sens.items()},
+            # the Explore tab of the unedited example, so it opens at once (ghe_web/learn/page.py)
+            "studies": studies, "regeneration": regeneration_study(inputs).to_dict("records"),
+            "borehole": borehole_study(inputs)}

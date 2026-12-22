@@ -9,7 +9,7 @@ from ghe_web.i18n import t
 from ghe_web.inputs import registry as input_registry
 from ghe_web.page import design_check, look, steps
 from ghe_web.page.state import Page
-from ghe_web.results.cache import cached_size
+from ghe_web.results.cache import cached_resolved, cached_size, store_result, up_to_date
 
 
 def action(page: Page) -> str:
@@ -19,16 +19,24 @@ def action(page: Page) -> str:
 
 def calculate(page: Page) -> None:
     """Sizes the borefield of the current inputs (cached), then opens the results. GHEtool errors are shown there."""
-    slow = model.temperature_dependent_cop(page.inputs) and page.inputs["load"].values.get("hourly_sizing")
-    with st.spinner(t("Calculating... hourly sizing with a temperature-dependent COP takes one to two minutes.")
-                    if slow else t("Calculating... hourly sizing can take up to a minute.")):
+    hourly = page.inputs["load"].variant == "hourly_building" and page.inputs["load"].values.get("hourly_sizing")
+    slow = hourly and model.temperature_dependent_cop(page.inputs)
+    if page.inputs["calculation"].variant == "size_count":
+        message = t("Calculating... the number of boreholes is searched by sizing several fields, which can take one "
+                    "to two minutes.")
+    elif slow:
+        message = t("Calculating... hourly sizing with a temperature-dependent COP takes one to two minutes.")
+    else:
+        message = t("Calculating... hourly sizing can take up to a minute.") if hourly else t("Calculating...")
+    with st.spinner(message):
         try:
-            cached_size(page.current_json)
+            sized_json = cached_resolved(page.current_json)
+            cached_size(sized_json)
         except Exception as exc:  # show GHEtool errors to the user instead of crashing
             st.session_state.pop("result_json", None)
             st.session_state.calc_error = str(exc)
         else:
-            st.session_state.result_json = page.current_json
+            store_result(sized_json, page.current_json)
             st.session_state.pop("calc_error", None)
         st.session_state.goto_results = True
     st.rerun()
@@ -64,7 +72,7 @@ def bar(page: Page, found_checks: list[checks.Check]) -> None:
                 res = cached_size(st.session_state.result_json)
                 last = t("{n} × {length:.1f} m, {total:,.0f} m in total", n=res.number_of_boreholes,
                          length=res.borehole_length, total=res.total_length)
-                if st.session_state.result_json != page.current_json:
+                if not up_to_date(page.current_json):
                     look.calc_status("warn", t("Inputs changed – results out of date"), t("Last result: {x}", x=last))
                 else:
                     look.calc_status("ok", t("Result up to date"), last)
@@ -76,6 +84,8 @@ def bar(page: Page, found_checks: list[checks.Check]) -> None:
         check_label = " · ".join(x for x in (
             t("{n} problem(s)", n=n[checks.PROBLEM]) if n[checks.PROBLEM] else "",
             t("{n} warning(s)", n=n[checks.WARNING]) if n[checks.WARNING] else "") if x) or t("Design check")
+        if look.is_phone():  # a narrow bar: the icon with the number of problems and warnings only
+            check_label = str(n[checks.PROBLEM] + n[checks.WARNING] or "")
         st.button(check_label, on_click=design_check.open_design_check, key="open_checks",
                   help=t("Open the design check"),
                   icon=":material/error:" if n[checks.PROBLEM] else ":material/warning:" if n[checks.WARNING]

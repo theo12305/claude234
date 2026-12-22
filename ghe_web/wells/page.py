@@ -19,8 +19,6 @@ from ghe_web.wells import checks, design, plots, report, sources
 VIEWS = {"overview": "Overview", "hydraulics": "Hydraulics", "temperatures": "Temperatures", "map": "Site map",
          "construction": "Well construction", "energy": "Water and energy", "checks": "Design check",
          "export": "Export"}
-ICONS = {checks.PROBLEM: ":red[:material/cancel:]", checks.WARNING: ":orange[:material/warning:]",
-         checks.FINE: ":green[:material/check_circle:]"}
 
 
 @st.cache_resource(max_entries=16, show_spinner=False)
@@ -256,14 +254,9 @@ def _energy(d: design.Design) -> None:
 
 
 def _show_checks(found, step_of, goto) -> None:
-    st.markdown(t("**Design check: {summary}**", summary=ghe_checks.summary(found)))
-    for i, check in enumerate(found):
-        with st.container(border=True):
-            text_col, button_col = st.columns([4, 1.6], vertical_alignment="center")
-            text_col.markdown(f"{ICONS[check.level]} **{check.title}**  \n{check.detail}")
-            if check.section and check.level != checks.FINE:
-                button_col.button(t("Go to {step}", step=step_of(check.section)), key=f"wcheck.goto.{i}",
-                                  width="stretch", on_click=lambda s=check.section: goto(s))
+    """The same summary as for borehole heat exchangers: counts, then the checks grouped by level."""
+    from ghe_web.page import design_check
+    design_check.check_summary(found, step_of, goto, key="wcheck")
 
 
 def _export(d: design.Design, inputs, name: str, lang: str) -> None:

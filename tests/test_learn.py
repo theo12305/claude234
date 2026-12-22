@@ -43,6 +43,14 @@ def test_stored_lengths_match_the_sizing():
         length = model.size(project.inputs()).borehole_length
         assert length == pytest.approx(stored[project.key]["length"], rel=0.01), project.key
         assert set(stored[project.key]["sensitivity"]) == {f"{p.section}.{p.key}" for p in projects.PARAMETERS}
+        # the Explore tab of the unedited examples comes from the file
+        assert set(stored[project.key]["studies"]) == set(stored[project.key]["sensitivity"])
+        assert len(stored[project.key]["regeneration"]) == 5 and len(stored[project.key]["borehole"]["flow"]) == 4
+    p = projects.BY_PARAM[("load", "peak_heating_kw")]
+    inputs = projects.BY_KEY["house"].inputs()
+    fresh = projects.study(inputs, p, projects.study_values(inputs, p, n=7))
+    assert list(fresh["Length"]) == pytest.approx([r["Length"] for r in stored["house"]["studies"]["load.peak_heating_kw"]],
+                                                  rel=0.01)
 
 
 def test_sensitivities_have_the_expected_signs():
@@ -101,7 +109,11 @@ def test_learn_page_opens(language):
     at.session_state["learn_project"] = "house"
     at.session_state["learn_in.house.ground.k_s"] = 3.0  # an edited value: re-sized, sensitivities not yet asked for
     at.session_state["learn_in.house.load.simulation_period"] = 20
+    from ghe_web.learn.page import TABS
+    with i18n.using(language):
+        explore = i18n.t(TABS["explore"])
     for study in STUDIES:
+        at.session_state["learn_tab"] = explore  # only the open tab is drawn (the test runner forgets the tab)
         at.session_state["learn_study"] = study
         at.run()
         assert not at.exception, (study, [e.value for e in at.exception])

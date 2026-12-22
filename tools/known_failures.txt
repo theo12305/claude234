@@ -1,0 +1,8 @@
+# Sources that are known to fail and cannot be fixed from our side (see the report of the last check).
+# One per line: <state or "all"> | <source>, * as wildcard. The weekly check opens an issue only for failures
+# that are not listed here, and says when a listed source works again.
+NI | parcel by number
+HE | parcel by number
+HH | parcel by number
+NW | parcel by number
+all | Overpass *

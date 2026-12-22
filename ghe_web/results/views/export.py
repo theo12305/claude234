@@ -14,6 +14,11 @@ from ghe_web.results.registry import Ctx, ResultView, register
 REPORT_KINDS = {"full": "Full report", "summary": "One-page summary"}
 
 
+def _keep_logo() -> None:
+    upload = st.session_state.get("rep_logo")
+    st.session_state.rep_logo_kept = (upload.name, upload.getvalue()) if upload else None
+
+
 def report_settings(sized_json: str, stem: str) -> tuple[pdf_report.ReportOptions, dict]:
     """Report settings in an expander. Text fields keep their values while the page is open."""
     with st.expander(t("Report settings: type, title, company, client, logo, introduction and conclusion"),
@@ -27,7 +32,11 @@ def report_settings(sized_json: str, stem: str) -> tuple[pdf_report.ReportOption
         author = c1.text_input(t("Author"), key="rep_author")
         company = c2.text_input(t("Company"), key="rep_company")
         client = c1.text_input(t("Client"), key="rep_client")
-        logo = c2.file_uploader(t("Logo (PNG or JPEG)"), type=["png", "jpg", "jpeg"], key="rep_logo")
+        logo = c2.file_uploader(t("Logo (PNG or JPEG)"), type=["png", "jpg", "jpeg"], key="rep_logo",
+                                on_change=_keep_logo)
+        kept = st.session_state.get("rep_logo_kept")  # Streamlit forgets the upload while the tab is closed
+        if logo is None and kept:
+            c2.caption(t("Logo: {name}", name=kept[0]))
         intro = st.text_area(t("Introduction"), key="rep_intro", height=90,
                              placeholder=t("Project background, scope of the calculation..."))
         conclusion = st.text_area(t("Conclusion"), key="rep_conclusion", height=90)
@@ -37,7 +46,7 @@ def report_settings(sized_json: str, stem: str) -> tuple[pdf_report.ReportOption
     choice = sheet.choice()
     options = pdf_report.ReportOptions(kind=kind, title=title, subtitle=subtitle, author=author, company=company,
                                        client=client, introduction=intro, conclusion=conclusion,
-                                       logo=logo.getvalue() if logo else None, sheet=choice, inputs=with_inputs)
+                                       logo=logo.getvalue() if logo else kept[1] if kept else None, sheet=choice, inputs=with_inputs)
     extras = {"load_optimisation": load_optimisation_done(sized_json)}
     if choice["sections"].get("ground"):  # calculated for the page already, so cached
         extras["ground_map"] = cached_ground_map(sized_json)

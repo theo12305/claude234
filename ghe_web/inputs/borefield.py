@@ -19,7 +19,9 @@ def _rectangular(v):
 def _custom(v):
     xs = [float(p[0]) for p in v["points"]]
     ys = [float(p[1]) for p in v["points"]]
-    field = gt.borefield.Borefield(H=v["H"], D=v["D"], r_b=v["r_b_mm"] / 1000, x=xs, y=ys)
+    lengths = v.get("lengths") or ()
+    h = [float(x) for x in lengths] if len(lengths) == len(xs) else v["H"]
+    field = gt.borefield.Borefield(H=h, D=v["D"], r_b=v["r_b_mm"] / 1000, x=xs, y=ys)
     return ("set_borefield", dict(borefield=field))
 
 
@@ -27,6 +29,13 @@ def _no_overlap(v):
     pair = closest_pair(v["points"])
     if pair and pair[0] < 2 * v["r_b_mm"] / 1000:
         return t("Boreholes {a} and {b} overlap ({d:.2f} m apart).", a=pair[1], b=pair[2], d=pair[0])
+
+
+def _lengths_match(v):
+    lengths = v.get("lengths") or ()
+    if lengths and len(lengths) != len(v["points"]):
+        return t("Give a length for every borehole ({n} positions, {m} lengths) or none.", n=len(v["points"]),
+                 m=len(lengths))
 
 
 def _rect_spacing_warning(v):
@@ -85,8 +94,11 @@ register(Section(
             help="Upload a point shapefile with one point per borehole, or edit the coordinates directly.",
             properties=(
                 Property("points", "Borehole positions", _example_field(), "m", kind="points"),
+                Property("lengths", "Individual borehole lengths", (), "m", kind="lengths",
+                         help="A length for each borehole, e.g. from an attribute of the shapefile. Used when a given "
+                              "length is checked (Calculation); sizing finds one common length."),
             ) + COMMON,
-            checks=(_no_overlap,),
+            checks=(_no_overlap, _lengths_match),
             presets=(PresetGroup("Drilling diameter", BOREHOLES),),
             warnings=(_custom_spacing_warning,),
             build=_custom,

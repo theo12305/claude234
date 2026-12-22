@@ -4,6 +4,8 @@ This module has no web code, so it can be tested and reused on its own.
 """
 from __future__ import annotations
 
+import copy
+import math
 from dataclasses import dataclass
 from typing import Any
 
@@ -11,6 +13,7 @@ import numpy as np
 import pandas as pd
 from GHEtool import Borefield
 
+from ghe_web.core import gfunctions
 from ghe_web.i18n import t
 from ghe_web.inputs import SectionInput
 from ghe_web.inputs import registry as input_registry
@@ -213,14 +216,127 @@ def hourly_temperature_table(borefield: Borefield) -> pd.DataFrame:
     return pd.DataFrame(columns, index=pd.RangeIndex(1, len(r.Tf) + 1, name="Hour"))
 
 
+def _with_field(inputs: dict[str, SectionInput], field) -> dict[str, SectionInput]:
+    """The inputs with another borefield: a grid (N_1, N_2) of the rectangular field or the first k positions of the
+    irregular one; the length is sized."""
+    out = copy.deepcopy(inputs)
+    out["calculation"] = SectionInput("size", {})
+    bf = out["borefield"]
+    if bf.variant == "rectangular":
+        bf.values["N_1"], bf.values["N_2"] = field
+    else:
+        bf.values["points"] = tuple(bf.values["points"][:field])
+        if bf.values.get("lengths"):
+            bf.values["lengths"] = tuple(bf.values["lengths"][:field])
+    return out
+
+
+MAX_SEARCHED = 400  # boreholes: larger fields take minutes to calculate
+
+
+def field_candidates(inputs: dict[str, SectionInput]) -> list:
+    """Fields with more and more boreholes. Rectangular: grids with about the proportions entered (N_1 : N_2),
+    at most 50 per side; irregular: the first 1, 2, ... positions."""
+    bf = inputs["borefield"].values
+    if inputs["borefield"].variant != "rectangular":
+        return list(range(1, len(bf["points"]) + 1))
+    ratio = bf["N_1"] / bf["N_2"]
+    best: dict[int, tuple[float, tuple[int, int]]] = {}
+    for n1 in range(1, 51):
+        for n2 in range(1, 51):
+            off = abs(math.log(n1 / n2 / ratio))
+            if off > math.log(2.0 if n1 * n2 <= 8 else 1.5):
+                continue
+            if n1 * n2 not in best or off < best[n1 * n2][0]:
+                best[n1 * n2] = (off, (n1, n2))
+    return [best[n][1] for n in sorted(best) if n <= MAX_SEARCHED]
+
+
+def resolve_count(inputs: dict[str, SectionInput]) -> dict[str, SectionInput]:
+    """For "Size the number of boreholes": the inputs with the smallest field whose sized length stays within the
+    maximum length. Searched with monthly sizing (fast), then confirmed with the sizing chosen (e.g. hourly)."""
+    h_max = float(inputs["calculation"].values["H_max"])
+    candidates = field_candidates(inputs)
+    quick = copy.deepcopy(inputs)
+    if quick["load"].values.get("hourly_sizing"):
+        quick["load"].values["hourly_sizing"] = False
+
+    def fits(i: int, base) -> bool:
+        try:
+            return size(_with_field(base, candidates[i])).borehole_length <= h_max
+        except Exception:  # e.g. GHEtool finds no length: too few boreholes
+            return False
+
+    # galloping search from the field entered: more boreholes until one fits, then halve the gap. Large fields take
+    # long to calculate, so the field grows step by step instead of trying the largest one first.
+    start = min(range(len(candidates)), key=lambda i: abs(_count(candidates[i]) - _entered_count(inputs)))
+    if fits(start, quick):  # fewer boreholes may do
+        hi, step = start, 1
+        while True:
+            i = hi - step
+            if i < 0:
+                lo = 0
+                break
+            if not fits(i, quick):
+                lo = i + 1
+                break
+            hi, step = i, step * 2
+    else:
+        lo, hi, step = start + 1, None, 1
+        while hi is None:
+            i = min(start + step, len(candidates) - 1)
+            if fits(i, quick):
+                hi = i
+            elif i == len(candidates) - 1:
+                raise ValueError(t("Even the largest field tried ({n} boreholes) needs boreholes longer than {h:g} m. "
+                                   "Raise the maximum length or use more positions.", n=_count(candidates[i]),
+                                   h=h_max))
+            else:
+                lo, step = i + 1, step * 2
+    while lo < hi:  # hi fits, everything below lo does not
+        mid = (lo + hi) // 2
+        if fits(mid, quick):
+            hi = mid
+        else:
+            lo = mid + 1
+    while hi < len(candidates) - 1 and inputs["load"].values.get("hourly_sizing") \
+            and not fits(hi, inputs):
+        hi += 1  # the hourly sizing can need a little more than the monthly one
+    return _with_field(inputs, candidates[hi])
+
+
+def _entered_count(inputs: dict[str, SectionInput]) -> int:
+    v = inputs["borefield"].values
+    return v["N_1"] * v["N_2"] if inputs["borefield"].variant == "rectangular" else len(v["points"])
+
+
+def _count(field) -> int:
+    return field[0] * field[1] if isinstance(field, tuple) else int(field)
+
+
 def size(inputs: dict[str, SectionInput]) -> SizingResult:
-    borefield = build_borefield(inputs)
+    """Sizes (or checks) the borefield. One sizing at a time, starting from the g-functions of an earlier sizing of
+    the same field (ghe_web/core/gfunctions.py). "Size the number of boreholes" first finds the field (each try is
+    a sizing of its own, so the search runs outside the lock)."""
+    if inputs.get("calculation") is not None and inputs["calculation"].variant == "size_count":
+        inputs = resolve_count(inputs)
+    with gfunctions.LOCK:
+        borefield = build_borefield(inputs)
+        gfunctions.reuse(borefield)
+        result = _size(borefield, inputs)
+        gfunctions.keep(borefield)
+    return result
+
+
+def _size(borefield: Borefield, inputs: dict[str, SectionInput]) -> SizingResult:
     load_values = inputs["load"].values
     is_hourly = getattr(borefield.load, "_hourly", False)
     hourly_sizing = is_hourly and load_values.get("hourly_sizing", False)
     check_only = inputs.get("calculation") is not None and inputs["calculation"].variant == "check"
     if check_only:
-        length = borefield.H
+        if individual_lengths(inputs) is not None:
+            use_individual_lengths(borefield)
+        length = borefield.H  # the average when the boreholes have their own lengths
     else:
         length = borefield.size(L4_sizing=True) if hourly_sizing else borefield.size()
     n = borefield.number_of_boreholes
@@ -242,11 +358,49 @@ def size(inputs: dict[str, SectionInput]) -> SizingResult:
                         hourly_basis=bool(hourly_sizing), reynolds=reynolds)
 
 
+def design_flow(borefield: Borefield) -> dict:
+    """What GHEtool's flow rate needs besides the temperature: the number of boreholes (flow given for the whole
+    field) and the power of the field (flow from a temperature difference). The peak extraction is the design case:
+    coldest fluid, highest viscosity."""
+    return {"nb_of_boreholes": borefield.number_of_boreholes,
+            "power": -float(borefield.load.max_peak_extraction) or float(borefield.load.max_peak_injection)}
+
+
+def individual_lengths(inputs: dict[str, SectionInput]) -> tuple | None:
+    """The length of every borehole when the irregular field has its own length per borehole (and they differ)."""
+    bf = inputs["borefield"]
+    lengths = bf.values.get("lengths") if bf.variant == "custom" else None
+    if not lengths or len(lengths) != len(bf.values["points"]) or len(set(lengths)) == 1:
+        return None
+    return tuple(lengths)
+
+
+def use_individual_lengths(borefield: Borefield) -> None:
+    """GHEtool calculates the g-function with one length for all boreholes (it sets every borehole to the average).
+    For boreholes of different lengths the g-function is calculated here with pygfunction for the field as it is
+    and given to GHEtool as a precalculated data set at the average length, so the temperatures follow the real
+    lengths. The borehole resistance stays that of the average length."""
+    import pygfunction as gt
+    from GHEtool.VariableClasses.Gfunctions.CustomGFunction import CustomGFunction
+    field = copy.deepcopy(borefield.borefield)
+    mean = float(np.mean(field.H))
+    times = CustomGFunction.DEFAULT_TIME_ARRAY  # 1 hour to 100 years, as GHEtool's own data sets
+    alpha = borefield.ground_data.alpha(borefield.depth, borefield.D)
+    gvalues = gt.gfunction.gFunction(field, alpha, time=times, method="equivalent", options={"disp": False}).gFunc
+    data = CustomGFunction(time_array=times, borehole_length_array=np.array([mean * 0.999, mean * 1.001]))
+    data.gvalues_array = np.vstack([gvalues, gvalues])
+    borefield.custom_gfunction = data
+
+
 def _reynolds(borefield: Borefield) -> float | None:
     if borefield.borehole.use_constant_Rb:
         return None
-    try:
-        return float(borefield.Re)  # GHEtool evaluates it at the lowest fluid temperature, the worst case
+    try:  # at the lowest fluid temperature, the worst case
+        temperature = borefield.results.min_temperature
+        if temperature is None:
+            temperature = borefield.Tf_min
+        re = borefield.borehole.Re(temperature=temperature, borehole_length=borefield.H, **design_flow(borefield))
+        return float(np.max(np.atleast_1d(re)))
     except Exception:
         return None
 
@@ -302,8 +456,15 @@ def to_json(inputs: dict[str, SectionInput], name: str = "", language: str | Non
         "format": PROJECT_FORMAT,
         "name": name,
         **extra,
-        "sections": {k: {"variant": v.variant, "values": _plain(v.values)} for k, v in inputs.items()},
+        # in page order, so Simple and Expert (which read the sections in a different order) give the same text and
+        # the cached result stays valid when the mode changes
+        "sections": {k: {"variant": inputs[k].variant, "values": _plain(inputs[k].values)} for k in _ordered(inputs)},
     }, indent=2)
+
+
+def _ordered(inputs: dict[str, SectionInput]) -> list[str]:
+    order = {s.key: i for i, s in enumerate(input_registry.sections())}
+    return sorted(inputs, key=lambda k: order.get(k, len(order)))
 
 
 def from_json(text: str) -> tuple[str, dict[str, SectionInput]]:
@@ -328,6 +489,8 @@ def from_json(text: str) -> tuple[str, dict[str, SectionInput]]:
                 v = saved["values"][p.key]
                 if p.kind == "monthly":
                     v = tuple(v)
+                elif p.kind == "lengths":
+                    v = tuple(float(x) for x in v)
                 elif p.kind == "points":
                     v = tuple(tuple(pt) for pt in v)
                 elif p.kind == "layers":
