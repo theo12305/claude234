@@ -16,14 +16,15 @@ import pandas as pd
 import streamlit as st
 
 from .. import i18n
-from ..charts import result_charts
+from ..charts import palette, result_charts
 from ..core import analysis, model
 from ..i18n import fmt, t
 from ..page import look as ui
 from . import explain, glossary, projects, sources
 from .text import L
 
-ACCENT, COLD, WARM, GREY, INK = "#0e7490", "#2563eb", "#c2410c", "#94a3b8", "#13294b"
+# cold blue and warm red as in the results of a project (charts/palette.py)
+ACCENT, COLD, WARM, GREY, INK = "#0e7490", palette.PIPE_UP, palette.PIPE_DOWN, "#94a3b8", "#13294b"
 MODE = "learn"
 TABS = {"params": ":material/tune: Parameters", "result": ":material/insights: Result explained",
         "explore": ":material/science: Explore", "glossary": ":material/dictionary: Glossary",
@@ -50,7 +51,7 @@ CSS = """<style>
 .pval {font-variant-numeric: tabular-nums; text-align: right;}
 .sens {display: grid; grid-template-columns: 1fr 1fr; align-items: center; height: .7rem; position: relative;}
 .sens i {display: block; height: .7rem; border-radius: 3px;}
-.sens .neg {justify-self: end; background: #2563eb;} .sens .pos {justify-self: start; background: #c2410c;}
+.sens .neg {justify-self: end; background: #2e86ab;} .sens .pos {justify-self: start; background: #d1495b;}
 .sens::after {content: ""; position: absolute; left: 50%; top: -.15rem; bottom: -.15rem; width: 1px;
   background: rgba(128,128,128,.6);}
 .sensval {font-size: .78rem; font-variant-numeric: tabular-nums; opacity: .8;}
@@ -421,7 +422,8 @@ def _yearly_chart(result) -> alt.Chart:
     rules = pd.DataFrame({"y": [lims.Tf_min, lims.Tf_max]})
     lines = alt.Chart(long).mark_line(strokeWidth=2.5).encode(
         x=alt.X("Year:Q", title=t("Year")), y=alt.Y("T:Q", title=t("Mean fluid temperature [°C]")),
-        color=alt.Color("Kind:N", title=None, scale=alt.Scale(range=[COLD, WARM]), legend=alt.Legend(orient="top")))
+        color=alt.Color("Kind:N", title=None, scale=alt.Scale(domain=[t("Yearly minimum"), t("Yearly maximum")],
+                                                              range=[COLD, WARM]), legend=alt.Legend(orient="top")))
     rule = alt.Chart(rules).mark_rule(strokeDash=[6, 4], color=GREY).encode(y="y:Q")
     return (lines + rule).properties(height=240)
 

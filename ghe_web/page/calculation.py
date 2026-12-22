@@ -76,6 +76,8 @@ def bar(page: Page, found_checks: list[checks.Check]) -> None:
         check_label = " · ".join(x for x in (
             t("{n} problem(s)", n=n[checks.PROBLEM]) if n[checks.PROBLEM] else "",
             t("{n} warning(s)", n=n[checks.WARNING]) if n[checks.WARNING] else "") if x) or t("Design check")
+        if look.is_phone():  # a narrow bar: the icon with the number of problems and warnings only
+            check_label = str(n[checks.PROBLEM] + n[checks.WARNING] or "")
         st.button(check_label, on_click=design_check.open_design_check, key="open_checks",
                   help=t("Open the design check"),
                   icon=":material/error:" if n[checks.PROBLEM] else ":material/warning:" if n[checks.WARNING]

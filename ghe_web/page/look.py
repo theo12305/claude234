@@ -99,9 +99,14 @@ def figure_svg(fig) -> str:
     """A Matplotlib figure as SVG: sharp at every zoom and on every screen. The text is drawn as outlines, so it
     looks the same everywhere. The figure is closed."""
     import matplotlib.pyplot as plt
+    from matplotlib.colors import to_rgba
     buf = io.StringIO()
+    # no white sheet in the file: the page gives the sheet (white in light mode, the card colour in dark mode)
+    for ax in fig.axes:
+        if to_rgba(ax.get_facecolor()) == (1.0, 1.0, 1.0, 1.0):
+            ax.set_facecolor("none")
     with plt.rc_context({"svg.fonttype": "path", "svg.hashsalt": "ghe"}):
-        fig.savefig(buf, format="svg", bbox_inches="tight", facecolor="white")
+        fig.savefig(buf, format="svg", bbox_inches="tight", transparent=True)
     plt.close(fig)
     svg = buf.getvalue()
     return re.sub(r"<metadata>.*?</metadata>", "", svg, flags=re.S)  # no creation date: same drawing, same text
@@ -130,8 +135,10 @@ def theme() -> str:
 def inject_css() -> None:
     c = PALETTE[theme()]
     # dark mode: the drawings in dark colours (inverted, hues kept) instead of a white sheet
-    dark_drawing = (".drawing {background: #0b1220; border-color: var(--line); box-shadow: none;}\n"
-                    ".drawing img {filter: invert(1) hue-rotate(180deg) brightness(.92) contrast(.95);}"
+    # (the sheet is the card itself, so no black box; less saturation keeps light fills such as grout from
+    # turning into muddy olive)
+    dark_drawing = (".drawing {background: var(--card); border-color: var(--line); box-shadow: none;}\n"
+                    ".drawing img {filter: invert(.88) hue-rotate(180deg) saturate(.55) contrast(.95);}"
                     if theme() == "dark" else "")
     st.html(f"""<style>
 :root {{--card:{c['card']};--line:{c['line']};--muted:{c['muted']};--accent:{c['accent']};--bar:{c['bar']};
@@ -173,6 +180,10 @@ div[class*="st-key-frow"] {{padding: 0 !important; background: transparent !impo
 /* a row of fields where a label wraps: every label of the row takes two lines, so the boxes line up */
 div[class*="st-key-frow2"] [data-testid="stWidgetLabel"] {{min-height: 2.42rem; display: flex; align-items: flex-end;}}
 div[class*="st-key-frow"] [data-testid="stWidgetLabel"] p {{line-height: 1.38; font-size: .875rem;}}
+[data-testid="stWidgetLabel"]:has([data-testid="stTooltipIcon"]) > span {{flex: 1 1 auto; min-width: 0;
+  padding-right: 6px;}}
+[data-testid="stWidgetLabel"] > div:has([data-testid="stTooltipIcon"]) {{flex: none;}}
+.st-key-typical_card hr {{margin: 6px 0 10px;}}
 .lbl {{font-weight: 600; font-size: 1.05rem; margin: 10px 0 2px;}}
 /* app bar */
 .st-key-appbar {{background: var(--bar); color: var(--bar-text); border-radius: 16px; padding: 12px 18px;
@@ -260,6 +271,7 @@ div[class*="st-key-chk_"] {{padding-top: 12px !important; padding-bottom: 12px !
 .answer .mark {{flex: none; width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center;
   font-size: 40px; color: #fff; font-weight: 700;}}
 .answer .mark.ok {{background: #16a34a;}} .answer .mark.bad {{background: #dc2626;}}
+.answer .mark.warn {{background: #d97706;}}
 .answer .lead {{font-size: .85rem; color: var(--muted);}}
 .answer .big {{font-size: 2.1rem; font-weight: 800; line-height: 1.15; margin: 2px 0 4px;}}
 .answer .sub {{font-size: 1rem; opacity: .9;}}
@@ -325,12 +337,31 @@ details.more[open] summary span {{display: none;}}
   .calcstatus {{font-size: .8rem;}}
   .calcstatus .x {{display: none;}}
   .st-key-calcbar button {{padding-left: 10px; padding-right: 10px;}}
-  .st-key-open_checks button p, .st-key-calc_goto_error button p {{display: none;}}
+  .st-key-calc_goto_error button p {{display: none;}}
+  /* the status chip shrinks (with "…") instead of running under the design check button */
+  .st-key-calcbar > div:first-child {{flex: 1 1 0; overflow: hidden;}}
+  .calcstatus {{overflow: hidden;}}
+  .calcstatus .chip {{display: inline-block; max-width: 100%; white-space: normal; line-height: 1.15; padding: 3px 9px;
+    border-radius: 9px; vertical-align: middle;}}
+  .st-key-open_checks button {{gap: 2px;}}
+  /* results: the contents links get the bar, "Customize the results" shows its icon only */
+  .st-key-sheetbar {{padding: 4px 4px 4px 6px;}}
+  .st-key-sheetbar [data-testid="stPopover"] button p {{display: none;}}
+  .st-key-sheetbar [data-testid="stPopover"] button {{padding: 0 8px; gap: 0;}}
+  .toc {{mask-image: linear-gradient(90deg, #000 88%, transparent); -webkit-mask-image: linear-gradient(90deg, #000 88%,
+    transparent); padding-right: 24px;}}
+  .toc a {{padding: 5px 8px;}}
   .welcome h2 {{font-size: 1.5rem;}}
   /* tabs: one row of pills that scrolls sideways */
   .st-key-step [role="tablist"] {{flex-wrap: nowrap; gap: 6px; overflow-x: auto !important; scrollbar-width: none;
     width: 100%; padding-bottom: 6px;}}
   .st-key-step [role="tablist"]::-webkit-scrollbar {{display: none;}}
+  .st-key-step [role="tablist"] {{scroll-snap-type: x proximity; scroll-padding: 0 24px;
+    mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 18px), transparent);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 18px), transparent);
+    padding-left: 10px; padding-right: 10px;}}
+  .st-key-step [role="tab"] {{scroll-snap-align: center;}}
+  .st-key-step [data-testid="stTabsScrollLeft"], .st-key-step [data-testid="stTabsScrollRight"] {{display: none !important;}}
   .st-key-step [role="tablist"] + *, .st-key-step [data-testid="stTabs"] > div:first-child > div:not([role]) {{display: none;}}
   .st-key-step [role="tab"] {{height: auto; padding: 5px 11px; border: 1px solid var(--line); border-radius: 999px;
     margin: 0 !important; flex: none;}}
@@ -407,7 +438,11 @@ def chips(items: list[tuple[str, str]]) -> str:
 
 
 def answer_card(ok: bool, lead: str, big: str, sub: str, chip_items: list[tuple[str, str]]) -> None:
-    st.html(f"<div class='answer'><div class='mark {'ok' if ok else 'bad'}'>{'✓' if ok else '✕'}</div>"
+    """The answer at the top of the results. The mark follows the worst of ``ok`` and the chips: a red ✕ for a
+    failed check or a problem, an amber ! for a warning, the green ✓ only when everything is fine."""
+    kinds = {kind for kind, _ in chip_items}
+    level = "bad" if not ok or "bad" in kinds else "warn" if "warn" in kinds else "ok"
+    st.html(f"<div class='answer'><div class='mark {level}'>{dict(ok='✓', warn='!', bad='✕')[level]}</div>"
             f"<div><div class='lead'>{html.escape(lead)}</div><div class='big'>{html.escape(big)}</div>"
             f"<div class='sub'>{html.escape(sub)}</div></div><div class='chips'>{chips(chip_items)}</div></div>")
 

@@ -4,6 +4,7 @@ beside the fields."""
 from __future__ import annotations
 
 import hashlib
+from typing import Callable
 
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -79,21 +80,31 @@ def _label_length(prop: Property) -> int:
     return len(t(prop.label)) + (len(t(prop.unit)) + 3 if prop.unit else 0) + (3 if prop.help else 0)
 
 
-def field_grid(props: list[Property], values: dict, prefix: str, n_cols: int, wide: bool = True) -> None:
+def field_grid(props: list[Property], values: dict, prefix: str, n_cols: int, wide: bool = True,
+               lead: list[tuple[int, Callable[[], None]]] = ()) -> None:
     """Fields in rows of ``n_cols``, each with its typical range below. Every row starts at the same height, and
     when a label in a row wraps onto two lines, all labels of that row take two lines, so the boxes line up.
-    ``wide``: the grid spans the whole card (False: it shares the card with a drawing)."""
+    ``wide``: the grid spans the whole card (False: it shares the card with a drawing). ``lead``: cells drawn
+    first in the same grid, as (label length, draw function), e.g. the "Rock type" drop-down, so a drop-down and
+    one field share a row instead of each taking half of it."""
+    cells = [(n, draw, None) for n, draw in lead] + [(_label_length(p), None, p) for p in props]
+    if not cells:
+        return
     n = 1 if look.is_phone() else n_cols  # on a phone: one field per row
     fits = (165 if wide else 95) // n  # characters that fit on one label line, roughly
-    for start in range(0, len(props), n):
-        row = props[start:start + n]
-        two_lines = n > 1 and any(_label_length(p) > fits for p in row)
-        box = st.container(key=f"frow{'2' if two_lines else '1'}.{prefix}.{row[0].key}")
+    for start in range(0, len(cells), n):
+        row = cells[start:start + n]
+        two_lines = n > 1 and any(length > fits for length, _, _ in row)
+        first = row[0][2].key if row[0][2] is not None else f"lead{start}"
+        box = st.container(key=f"frow{'2' if two_lines else '1'}.{prefix}.{first}")
         cols = box.columns(n)
-        for col, prop in zip(cols, row):
+        for col, (_, draw, prop) in zip(cols, row):
             with col:
-                values[prop.key] = widget(prop, values[prop.key], f"{prefix}.{prop.key}")
-                field_help(prop, values[prop.key], values, prefix)
+                if draw is not None:
+                    draw()
+                else:
+                    values[prop.key] = widget(prop, values[prop.key], f"{prefix}.{prop.key}")
+                    field_help(prop, values[prop.key], values, prefix)
 
 
 def matching_preset(group, now: dict) -> str:
@@ -106,26 +117,30 @@ def matching_preset(group, now: dict) -> str:
     return ""
 
 
-def preset_pickers(variant: Variant, key_prefix: str, values: dict) -> None:
-    """Drop-downs such as "Rock type" that fill in several fields at once. They start on the choice that matches
-    the values (the defaults are typical choices), or on "Own values"."""
+def preset_pickers(variant: Variant, key_prefix: str, values: dict) -> list[tuple[int, Callable[[], None]]]:
+    """Drop-downs such as "Rock type" that fill in several fields at once, as cells for ``field_grid`` (label
+    length, draw function). They start on the choice that matches the values (the defaults are typical choices),
+    or on "Own values"."""
     if not variant.presets:
-        return
+        return []
     now = {k: st.session_state.get(f"{key_prefix}.{k}", v) for k, v in values.items()}
-    cols = st.columns(max(2, len(variant.presets)))
-    for col, group in zip(cols, variant.presets):
+    cells = []
+    for group in variant.presets:
         def apply(group=group, pick_key=f"{key_prefix}.preset.{group.label}"):
             choice = st.session_state[pick_key]
             kinds = {p.key: p.kind for p in variant.properties}
             for field, val in group.options.get(choice, {}).items():
                 st.session_state[f"{key_prefix}.{field}"] = float(val) if kinds.get(field) == "float" else val
-        with col:
+
+        def draw(group=group, apply=apply):
             options = [""] + list(group.options)
             st.selectbox(f":material/library_books: {t(group.label)}", options,
                          index=options.index(matching_preset(group, now)),
                          format_func=lambda o: t(o) if o else t("Own values"),
                          key=f"{key_prefix}.preset.{group.label}", on_change=apply,
                          help=t(group.help) if group.help else t("Fills in the fields below with typical values."))
+        cells.append((len(t(group.label)) + 6, draw))
+    return cells
 
 
 def monthly_table(props: list[Property], values: dict, key: str) -> dict:
