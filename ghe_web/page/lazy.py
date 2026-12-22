@@ -4,7 +4,8 @@ half a second per change.
 
 Streamlit forgets the value of a widget that is not drawn in a run (the report title, the years shown, ...). So the
 keys of the widgets a lazy tab drew are remembered, and while the tab is closed their values are kept in the session
-state; the widgets pick them up again when the tab opens."""
+state. When the tab opens again they are set once more in that run, so Streamlit sends them to the browser too
+(``disableWidgetStateDuplicationWarning`` in .streamlit/config.toml: these are the widgets' own values)."""
 from __future__ import annotations
 
 from contextlib import contextmanager
@@ -12,6 +13,7 @@ from contextlib import contextmanager
 import streamlit as st
 
 _KEYS = "lazy_tab_keys"  # tab name -> {widget key: True when its value can be kept}
+_CLOSED = "lazy_tab_closed"  # names of the lazy tabs that were closed in the last run
 # widgets whose value cannot be set through the session state (Streamlit raises): buttons, uploads
 _NOT_SETTABLE = {"trigger_value", "string_trigger_value", "file_uploader_state_value", "chat_input_value"}
 
@@ -27,7 +29,7 @@ def _settable(key: str) -> bool:
     try:
         from streamlit.runtime.state.session_state_proxy import get_session_state
         state = get_session_state()._state
-        meta = state._new_widget_state.widget_metadata.get(state._key_id_mapping.get(key))
+        meta = state._get_widget_metadata(state._get_widget_id(key))
         if meta is not None:
             return meta.value_type not in _NOT_SETTABLE
     except Exception:  # internals changed: fall back on the type of the value
@@ -38,7 +40,12 @@ def _settable(key: str) -> bool:
 
 @contextmanager
 def drawn(name: str):
-    """Around the drawing of a lazy tab's content: remembers which widgets it drew."""
+    """Around the drawing of a lazy tab's content: remembers which widgets it drew. In the first run after the tab
+    was closed, its widgets get their kept values again (for the browser)."""
+    closed = st.session_state.setdefault(_CLOSED, set())
+    if name in closed:
+        closed.discard(name)
+        _set_kept(name)
     before = set(st.session_state.keys())
     yield
     known = st.session_state.setdefault(_KEYS, {}).setdefault(name, {})
@@ -48,6 +55,11 @@ def drawn(name: str):
 
 def keep(name: str) -> None:
     """While a lazy tab is closed: keeps the values of its widgets for when it opens again."""
+    st.session_state.setdefault(_CLOSED, set()).add(name)
+    _set_kept(name)
+
+
+def _set_kept(name: str) -> None:
     for key, settable in st.session_state.get(_KEYS, {}).get(name, {}).items():
         if settable and key in st.session_state:
             st.session_state[key] = st.session_state[key]
