@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 from GHEtool import Borefield
 
+from ghe_web.core import gfunctions
 from ghe_web.i18n import t
 from ghe_web.inputs import SectionInput
 from ghe_web.inputs import registry as input_registry
@@ -214,7 +215,17 @@ def hourly_temperature_table(borefield: Borefield) -> pd.DataFrame:
 
 
 def size(inputs: dict[str, SectionInput]) -> SizingResult:
-    borefield = build_borefield(inputs)
+    """Sizes (or checks) the borefield. One sizing at a time, starting from the g-functions of an earlier sizing of
+    the same field (ghe_web/core/gfunctions.py)."""
+    with gfunctions.LOCK:
+        borefield = build_borefield(inputs)
+        gfunctions.reuse(borefield)
+        result = _size(borefield, inputs)
+        gfunctions.keep(borefield)
+    return result
+
+
+def _size(borefield: Borefield, inputs: dict[str, SectionInput]) -> SizingResult:
     load_values = inputs["load"].values
     is_hourly = getattr(borefield.load, "_hourly", False)
     hourly_sizing = is_hourly and load_values.get("hourly_sizing", False)

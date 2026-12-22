@@ -13,9 +13,11 @@ __all__ = ["cached_size", "cached_sensitivity", "cached_optimisation", "cached_l
            "sensitivity_table", "layout_table"]
 
 
-@st.cache_resource(max_entries=16, show_spinner=False)
+@st.cache_resource(max_entries=8, ttl="2h", show_spinner=False)
 def cached_size(project_json: str) -> model.SizingResult:
-    """Sizing is cached on the exact inputs, so going back to earlier inputs is instant."""
+    """Sizing is cached on the exact inputs, so going back to earlier inputs is instant. An hourly result holds about
+    15 MB, so the cache keeps the last 8 results for two hours (a re-size of the same field is quick anyway, as the
+    g-functions are kept: ghe_web/core/gfunctions.py)."""
     return model.size(model.from_json(project_json)[1])
 
 
@@ -34,7 +36,7 @@ def cached_load_optimisation(project_json: str, objective: str) -> dict | None:
     return analysis.load_optimisation(cached_size(project_json), objective)
 
 
-@st.cache_resource(max_entries=16, show_spinner=False)
+@st.cache_resource(max_entries=8, ttl="2h", show_spinner=False)
 def cached_ground_map(project_json: str, years: float | None = None) -> dict | None:
     return analysis.ground_temperature_map(cached_size(project_json), years=years)
 
