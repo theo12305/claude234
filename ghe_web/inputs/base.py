@@ -17,8 +17,9 @@ from ghe_web.i18n import t
 
 # "points": a list of (x, y) borehole positions in metres.
 # "hourly": {"heating": [8760 values], "cooling": [8760 values]} in kW.
+# "lengths": a length in m for each borehole of a "points" property, or () for one common length.
 # "layers": {"use": bool, "rows": [{"top", "bottom", "rock", "k_s", "C", ...}]}, depths in m below ground.
-PropertyKind = Literal["float", "int", "choice", "bool", "monthly", "points", "hourly", "layers"]
+PropertyKind = Literal["float", "int", "choice", "bool", "monthly", "points", "lengths", "hourly", "layers"]
 
 
 @dataclass(frozen=True)
@@ -57,6 +58,10 @@ class Property:
             if value.get("use"):
                 from ghe_web.strata.predict import check_rows
                 errors.extend(f"{t(self.label)}: {msg}" for msg in check_rows(list(value.get("rows") or [])))
+            return errors
+        if self.kind == "lengths":
+            if any(not isinstance(h, (int, float)) or h != h or h <= 0 for h in value):
+                errors.append(t("{label}: every length must be a number above 0.", label=t(self.label)))
             return errors
         if self.kind == "points":
             if len(value) == 0:

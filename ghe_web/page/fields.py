@@ -70,7 +70,9 @@ def field_help(prop: Property, value, values: dict, prefix: str) -> None:
     if rng is not None:
         look.range_bar(float(value), rng, prop.min, prop.max, rock)
     now = {k: st.session_state.get(f"{prefix}.{k}", v) for k, v in values.items()}
-    note = guidance.side_note(prop.key, float(value), now)
+    # the borehole length is only a start value while the length is sized: no note on it then
+    sizing = st.session_state.get(f"{prefix.split('.')[0]}.calculation.variant_key", "size") != "check"
+    note = None if prop.key == "H" and sizing else guidance.side_note(prop.key, float(value), now)
     if note:
         look.side_note(note)
 
@@ -139,8 +141,9 @@ def monthly_table(props: list[Property], values: dict, key: str) -> dict:
     return {p.key: [float(x) for x in edited[p.key]] for p in props}
 
 
-def points_input(prop: Property, value, key: str) -> tuple:
-    """Shapefile upload plus an editable coordinate table. Returns ((x, y), ...) in metres."""
+def points_input(prop: Property, value, key: str, lengths: tuple | None = None) -> tuple:
+    """Shapefile upload plus an editable coordinate table. Returns ((x, y), ...) in metres, or with ``lengths``
+    (the individual lengths, () for none) the positions and the lengths: a third column, empty = common length."""
     files = st.file_uploader(t("Shapefile with one point per borehole (.zip, or .shp + .shx + .dbf + .prj)"),
                              type=["zip", "shp", "shx", "dbf", "prj"], accept_multiple_files=True, key=f"{key}.upload")
     upload_id = ""
@@ -152,16 +155,31 @@ def points_input(prop: Property, value, key: str) -> tuple:
             st.error(str(exc))
         else:
             value = result.points
+            if lengths is not None:
+                lengths = tuple(result.lengths)
             # A new upload gets a fresh table; edits made after the upload are kept.
             upload_id = hashlib.md5(b"".join(contents[n] for n in sorted(contents))).hexdigest()[:8]
             st.success(t("Read {n} boreholes from {files}.", n=len(value), files=", ".join(sorted(contents))))
             for note in result.notes:
                 st.caption(note)
     df = pd.DataFrame(list(value), columns=["x [m]", "y [m]"], dtype=float)
+    length_col = t("Length [m]")
+    if lengths is not None:
+        df[length_col] = list(lengths) if len(lengths) == len(df) else [float("nan")] * len(df)
     df.index = range(1, len(df) + 1)
     with st.expander(t("{label}: {n} boreholes (click to edit the coordinates)", label=t(prop.label), n=len(df))):
         edited = st.data_editor(df, num_rows="dynamic", height=240, width="stretch", key=f"{key}.table.{upload_id}")
-    return tuple((float(x), float(y)) for x, y in edited.dropna().itertuples(index=False))
+        if lengths is not None:
+            look.caption(t("Length [m]: optional, one per borehole (e.g. from the shapefile). Used when a given length "
+                           "is checked; leave it empty for one common length."))
+    rows = edited.dropna(subset=["x [m]", "y [m]"])
+    points = tuple((float(x), float(y)) for x, y in rows[["x [m]", "y [m]"]].itertuples(index=False))
+    if lengths is None:
+        return points
+    given = rows[length_col].tolist()
+    if all(h != h for h in given):  # NaN everywhere: no individual lengths
+        return points, ()
+    return points, tuple(float(h) if h == h else float("nan") for h in given)
 
 
 def hourly_input(prop: Property, value, key: str) -> dict:

@@ -14,6 +14,10 @@ from ghe_web.inputs import SectionInput
 from ghe_web.inputs import registry as input_registry
 
 PROBLEM, WARNING, FINE = "problem", "warning", "fine"
+LENGTH_USUAL = (40.0, 250.0)  # m per borehole: outside this range a different number of boreholes is usually better
+DP_HIGH_KPA = 80.0  # pressure drop per borehole above which the pump becomes large (50 kPa or less is common)
+DEEP_FOR_CONSTANT_TG = 150.0  # m: below this the ground temperature rises noticeably with depth
+DELTA_T_USUAL = (1.0, 5.0)  # K between inlet and outlet at peak extraction; heat pumps are designed for about 3 K
 K_USUAL = (1.0, 4.5)  # W/(m·K): most soils and rocks; outside this range the value is worth checking
 VDI_MAX_W_PER_M = 60.0  # upper end of the VDI 4640 rule of thumb for extraction
 
@@ -61,6 +65,21 @@ def input_checks(inputs: dict[str, SectionInput]) -> list[Check]:
         out.append(Check(FINE, t("Ground conductivity"),
                          t("{k:.1f} W/(m·K) is in the usual range of {lo:g} to {hi:g} W/(m·K).", k=k,
                            lo=K_USUAL[0], hi=K_USUAL[1]), "ground"))
+
+    lengths = model.individual_lengths(inputs)
+    if lengths is not None:
+        mode = inputs["calculation"].variant if "calculation" in inputs else "size"
+        if mode == "check":
+            out.append(Check(FINE, t("Individual borehole lengths"),
+                             t("{n} boreholes from {lo:.0f} to {hi:.0f} m (average {avg:.0f} m). The g-function is "
+                               "calculated with pygfunction for these lengths.", n=len(lengths), lo=min(lengths),
+                               hi=max(lengths), avg=sum(lengths) / len(lengths)), "borefield"))
+        else:
+            out.append(Check(WARNING, t("Individual borehole lengths"),
+                             t("The boreholes have their own lengths ({lo:.0f} to {hi:.0f} m), but sizing finds one "
+                               "common length and does not use them. Choose \"Check a given length\" under "
+                               "Calculation to calculate with them.", lo=min(lengths), hi=max(lengths)),
+                             "calculation"))
 
     spacing = _spacing(inputs)
     if spacing is not None:
@@ -142,12 +161,79 @@ def result_checks(result: model.SizingResult, inputs: dict[str, SectionInput],
                            "84 W/m only in rock with a high conductivity). The simulation allows it, but check the "
                            "peak load and the ground values.", w=w), "load"))
 
+    length = result.borehole_length
+    if length > LENGTH_USUAL[1]:
+        out.append(Check(WARNING, t("Borehole length"),
+                         t("{h:.0f} m per borehole is longer than usual ({lo:g} to {hi:g} m): few drilling rigs reach "
+                           "it, and the pressure drop and the permit become harder. Add boreholes, or choose \"Size "
+                           "the number of boreholes\" under Calculation with a maximum length.", h=length,
+                           lo=LENGTH_USUAL[0], hi=LENGTH_USUAL[1]), "borefield"))
+    elif length < LENGTH_USUAL[0] and result.number_of_boreholes > 1:
+        out.append(Check(WARNING, t("Borehole length"),
+                         t("{h:.0f} m per borehole is shorter than usual ({lo:g} to {hi:g} m): fewer, longer "
+                           "boreholes usually cost less to drill and connect.", h=length, lo=LENGTH_USUAL[0],
+                           hi=LENGTH_USUAL[1]), "borefield"))
+    else:
+        out.append(Check(FINE, t("Borehole length"),
+                         t("{h:.0f} m per borehole is in the usual range of {lo:g} to {hi:g} m.", h=length,
+                           lo=LENGTH_USUAL[0], hi=LENGTH_USUAL[1]), "borefield"))
+
+    if inputs["ground"].variant == "constant" and length > DEEP_FOR_CONSTANT_TG:
+        out.append(Check(WARNING, t("Ground temperature model"),
+                         t("The boreholes are {h:.0f} m long, but the ground temperature is the same at every depth. "
+                           "Below about {d:g} m the geothermal gradient matters: choose \"Surface temperature + "
+                           "gradient\" or \"Surface temperature + heat flux\" under Ground.", h=length, d=DEEP_FOR_CONSTANT_TG),
+                         "ground"))
+
+    if "dp_kpa" in v:
+        dp = v["dp_kpa"]
+        if dp > DP_HIGH_KPA:
+            out.append(Check(WARNING, t("Pressure drop"),
+                             t("{dp:,.0f} kPa per borehole at the coldest fluid ({w:,.0f} W pump power) is high; up "
+                               "to about {limit:g} kPa is common. Shorter boreholes (more of them), a lower flow rate "
+                               "or larger pipes help.", dp=dp, w=v["pump_electric_w"], limit=DP_HIGH_KPA), "flow"))
+        else:
+            out.append(Check(FINE, t("Pressure drop"),
+                             t("{dp:,.0f} kPa per borehole at the coldest fluid ({w:,.0f} W pump power).", dp=dp,
+                               w=v["pump_electric_w"]), "flow"))
+
+    delta = _delta_t(result)
+    if delta is not None and inputs["flow"].variant != "delta_t":
+        if delta < DELTA_T_USUAL[0]:
+            out.append(Check(WARNING, t("Temperature difference in the borehole"),
+                             t("At peak extraction the fluid warms up by only {dt:.1f} K in the borefield: the flow "
+                               "rate is large for the load, which costs pump energy. Heat pumps are usually designed "
+                               "for about 3 K.", dt=delta), "flow"))
+        elif delta > DELTA_T_USUAL[1]:
+            out.append(Check(WARNING, t("Temperature difference in the borehole"),
+                             t("At peak extraction the fluid warms up by {dt:.1f} K in the borefield: check that the "
+                               "heat pump allows this; most are designed for about 3 K. A higher flow rate lowers "
+                               "it.", dt=delta), "flow"))
+        else:
+            out.append(Check(FINE, t("Temperature difference in the borehole"),
+                             t("At peak extraction the fluid warms up by {dt:.1f} K in the borefield.", dt=delta),
+                             "flow"))
+
     depth = result.borehole_length + inputs["borefield"].values["D"]
     if depth > 100:
         out.append(Check(WARNING, t("Deeper than 100 m"),
                          t("The boreholes reach {d:.0f} m. In Germany drilling deeper than 100 m must be notified "
                            "to the mining authority (BBergG §127).", d=depth), "borefield"))
     return out
+
+
+def _delta_t(result: model.SizingResult) -> float | None:
+    """Largest warming of the fluid between inlet and outlet of the borefield at peak extraction [K]."""
+    if result.hourly_basis and result.hourly_temperatures is not None and \
+            "Into borefield" in result.hourly_temperatures:
+        diff = result.hourly_temperatures["Out of borefield"] - result.hourly_temperatures["Into borefield"]
+    elif "Into borefield (peak extraction)" in result.temperatures:
+        temps = result.temperatures
+        diff = temps["Out of borefield (peak extraction)"] - temps["Into borefield (peak extraction)"]
+    else:
+        return None
+    delta = float(diff.max())
+    return delta if delta > 0 else None
 
 
 def counts(checks: list[Check]) -> dict[str, int]:

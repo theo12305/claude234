@@ -240,17 +240,22 @@ def hydraulics(result: model.SizingResult, inputs: dict[str, SectionInput],
     try:
         if temperature is None:
             temperature = float(np.mean(result.temperatures["Average fluid (base load)"]))
-        dp_kpa = float(drop.calculate_pressure_drop_borehole(temperature=temperature))
+        flow = model.design_flow(bf)
+        dp_kpa = float(np.max(np.atleast_1d(drop.calculate_pressure_drop_borehole(temperature=temperature,
+                                                                                    power=flow["power"]))))
         rho = float(bf.borehole.fluid_data.rho(temperature=temperature))
-        mfr = float(bf.borehole.flow_data.mfr_borehole(fluid_data=bf.borehole.fluid_data, temperature=temperature))
+        mfr = float(np.max(np.atleast_1d(bf.borehole.flow_data.mfr_borehole(
+            fluid_data=bf.borehole.fluid_data, temperature=temperature, **flow))))
+        series = int(getattr(bf.borehole.flow_data, "_series_factor", 1) or 1)
     except Exception:  # not every pipe/flow combination supports this; the rest of the results still stand
         return None
-    flow_m3s = mfr / rho * result.number_of_boreholes
-    pump_w = dp_kpa * 1000 * flow_m3s
+    # boreholes in series: the field flow is shared by the circuits, and each circuit has the drop of its boreholes
+    flow_m3s = mfr / rho * result.number_of_boreholes / series
+    pump_w = dp_kpa * series * 1000 * flow_m3s
     flow = inputs["flow"].values
     efficiency = flow.get("pump_efficiency", 35.0) / 100
     hours = flow.get("pump_hours", 4000.0)
-    return {"dp_kpa": dp_kpa, "pump_w": pump_w, "pump_efficiency": efficiency, "pump_electric_w": pump_w / efficiency,
+    return {"dp_kpa": dp_kpa, "mfr_borehole": mfr, "series": series, "pump_w": pump_w, "pump_efficiency": efficiency, "pump_electric_w": pump_w / efficiency,
             "pump_hours": hours, "pump_mwh": pump_w / efficiency * hours / 1e6}
 
 
@@ -448,12 +453,14 @@ def optimise_layout(inputs: dict[str, SectionInput], length_max: float, width_ma
         h_min=depth_min, h_max=depth_max, nb_of_trials=trials, size_L3=True)
     names = {0: "L-shape", 1: "U-shape", 2: "Box", 3: "Rectangle", 4: "Staggered"}
     rows = []
-    for total, params, n, _ in solutions[:10]:
+    for total, params, n, field in solutions[:10]:
         n_1, n_2, b_1 = params["n_1"], params["n_2"], params["b_1"]
         b_2 = params.get("b_2", b_1)
         shape = params.get("type", params.get("shape"))
         row = {"Layout": names.get(shape, str(shape)), "Boreholes": int(n), "Grid": f"{n_1} × {n_2}",
-               "Spacing [m]": f"{b_1} × {b_2}", "Length each [m]": total / n, "Total length [m]": total}
+               "Spacing [m]": f"{b_1} × {b_2}", "Length each [m]": total / n, "Total length [m]": total,
+               # the positions, so the layout can be taken over as an irregular field (not shown in the table)
+               "points": tuple((round(float(x), 2), round(float(y), 2)) for x, y in zip(field.x, field.y))}
         rows.append(row)
     return pd.DataFrame(rows)
 
@@ -550,7 +557,8 @@ def pressure_drop_curve(result: model.SizingResult, temperature: float) -> pd.Da
     if drop is None:
         return None
     try:
-        dp, _, _, flows = drop.create_pressure_drop_curve(range=2, datapoints=40, temperature=temperature)
+        dp, _, _, flows = drop.create_pressure_drop_curve(range=2, datapoints=40, temperature=temperature,
+                                                           power=model.design_flow(result.borefield)["power"])
     except Exception:
         return None
     return pd.DataFrame({"Flow per borehole [l/s]": flows, "Pressure drop [kPa]": dp})[1:]

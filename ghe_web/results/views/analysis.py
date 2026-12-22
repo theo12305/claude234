@@ -7,7 +7,7 @@ import streamlit as st
 from ghe_web.charts import result_charts
 from ghe_web.core import analysis
 from ghe_web.i18n import t
-from ghe_web.page import look
+from ghe_web.page import look, site_plan
 from ghe_web.results.cache import (cached_optimisation, cached_sensitivity, cached_sweep, layout_table,
                                    sensitivity_table)
 from ghe_web.results.common import figure
@@ -87,8 +87,26 @@ def render(ctx: Ctx) -> None:
                     st.session_state.pop("optimised", None)
                     st.error(t("No layout found: {error}", error=exc))
         if st.session_state.get("optimised_json") == sized_json and "optimised" in st.session_state:
-            st.dataframe(layout_table(st.session_state.optimised.round(1)), hide_index=True, width="stretch")
+            found = st.session_state.optimised
+            st.dataframe(layout_table(found.round(1)), hide_index=True, width="stretch")
+            if "points" in found:
+                _use_layout(found)
 
+
+
+def _use_layout(found: pd.DataFrame) -> None:
+    """Takes one of the layouts found over as the borefield: an irregular field with its positions."""
+    def label(i: int) -> str:
+        row = found.iloc[i]
+        return t("{layout}, {n} boreholes, {grid}, {spacing} m, {h:.0f} m each", layout=t(row["Layout"]),
+                 n=int(row["Boreholes"]), grid=row["Grid"], spacing=row["Spacing [m]"], h=row["Length each [m]"])
+
+    with st.container(horizontal=True, vertical_alignment="bottom", key="use_layout"):
+        pick = st.selectbox(t("Layout to use"), range(len(found)), format_func=label, key="layout_pick")
+        if st.button(t("Use this layout"), icon=":material/download:", key="layout_use",
+                     help=t("Sets the borefield to an irregular field with the positions of this layout. Size again "
+                            "afterwards.")):
+            site_plan.use_layout(found.iloc[pick]["points"], float(found.iloc[pick]["Length each [m]"]))
 
 
 def analysis_tables(ctx: Ctx) -> dict[str, pd.DataFrame]:

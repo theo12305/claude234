@@ -82,6 +82,8 @@ def call_in(code: str, fn, *args, **kwargs):
 class _Formatter(string.Formatter):
     def format_field(self, value, format_spec):
         text = super().format_field(value, format_spec)
+        if isinstance(value, float) and text.startswith("-") and text.lstrip("-0.,") == "" and "e" not in text:
+            text = text[1:]  # -0.0 °C reads as 0.0 °C (a value just below zero, rounded)
         if language() == "de" and isinstance(value, (int, float)) and not isinstance(value, bool):
             text = text.translate(_SWAP)
         return text

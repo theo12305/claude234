@@ -5,19 +5,20 @@ import html
 
 import streamlit as st
 
-from ghe_web.core import analysis, checks
+from ghe_web.core import analysis, checks, model
 from ghe_web.i18n import t
 from ghe_web.page import look, steps
 from ghe_web.page.state import Page
-from ghe_web.results.cache import cached_size
+from ghe_web.results.cache import cached_size, up_to_date
 
 
 def design_checks(page: Page) -> list[checks.Check]:
     """Input checks, plus the result checks when the current inputs have been calculated."""
     found = checks.input_checks(page.inputs)
-    if not page.errors and st.session_state.get("result_json") == page.current_json:
-        res = cached_size(page.current_json)
-        found += checks.result_checks(res, page.inputs, analysis.key_results(res, page.inputs))
+    if not page.errors and up_to_date(page.current_json):
+        sized_inputs = model.from_json(st.session_state.result_json)[1]  # with the field found, if it was sized
+        res = cached_size(st.session_state.result_json)
+        found += checks.result_checks(res, sized_inputs, analysis.key_results(res, sized_inputs))
     order = {checks.PROBLEM: 0, checks.WARNING: 1, checks.FINE: 2}
     return sorted(found, key=lambda c: order[c.level])
 
