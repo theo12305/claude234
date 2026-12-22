@@ -17,10 +17,10 @@ new field or option needs no change in `page/` or `app.py`.
 | `borefield.py`   | borefield layout: rectangular, or irregular from a shapefile / site plan  |
 | `pipe.py`        | borehole heat exchanger: single U, double U, coaxial, measured Rb         |
 | `fluid.py`       | water / antifreeze mixture                                                |
-| `flow.py`        | flow rate                                                                 |
+| `flow.py`        | flow rate: per borehole, for the whole field, or from a temperature difference; boreholes in series |
 | `load.py`        | monthly ground load, yearly building demand (EED style), hourly demand    |
 | `heat_pump.py`   | fixed SCOP/SEER or COP/EER curves over the fluid temperature             |
-| `calculation.py` | size, or check a given length                                             |
+| `calculation.py` | size the length, size the number of boreholes for a maximum length, or check a given length |
 | `limits.py`      | minimum and maximum mean fluid temperature                                |
 | `wells.py`       | heat source switch and the inputs of groundwater wells                    |
 

@@ -177,6 +177,52 @@ def main():
     print(table)
     Path("source_status.md").write_text(table + "\n")
     Path("source_status.json").write_text(json.dumps(result, indent=1, ensure_ascii=False))
+    new, fixed = compare_with_known(result)
+    if new or fixed:
+        Path("source_changes.md").write_text(changes_report(new, fixed))
+        print(f"\n{len(new)} new failure(s), {len(fixed)} known failure(s) working again: see source_changes.md")
+
+
+KNOWN = Path(__file__).with_name("known_failures.txt")
+
+
+def known_failures(text: str | None = None) -> list[tuple[str, str]]:
+    """(state, source) patterns of tools/known_failures.txt."""
+    text = KNOWN.read_text() if text is None else text
+    out = []
+    for line in text.splitlines():
+        line = line.split("#", 1)[0].strip()
+        if "|" in line:
+            state, source = (x.strip() for x in line.split("|", 1))
+            out.append((state, source))
+    return out
+
+
+def compare_with_known(result: dict, known: list[tuple[str, str]] | None = None):
+    """Failures that are not known (to report), and known failures that work again (to remove from the list)."""
+    from fnmatch import fnmatch
+    known = known_failures() if known is None else known
+    rows = [("all", name, r) for name, r in result["global"].items()]
+    rows += [(key, name, r) for key, checks in result["states"].items() for name, r in checks.items() if name != "name"]
+
+    def is_known(state, name):
+        return any(fnmatch(state, ks) and fnmatch(name, kn) for ks, kn in known)
+
+    new = [(s, n, r["detail"]) for s, n, r in rows if not r["ok"] and not is_known(s, n)]
+    fixed = [(s, n, r["detail"]) for s, n, r in rows if r["ok"] and is_known(s, n) and "*" not in s + n]
+    return new, fixed
+
+
+def changes_report(new, fixed) -> str:
+    lines = []
+    if new:
+        lines += ["### Not working (new)", "", "| State | Source | Detail |", "|---|---|---|"]
+        lines += [f"| {s} | {n} | {str(d).replace('|', '/')[:200]} |" for s, n, d in new] + [""]
+    if fixed:
+        lines += ["### Working again (can be removed from tools/known_failures.txt)", "", "| State | Source |",
+                  "|---|---|"]
+        lines += [f"| {s} | {n} |" for s, n, _ in fixed] + [""]
+    return "\n".join(lines) + "\n"
 
 
 def _safe(fn, state):

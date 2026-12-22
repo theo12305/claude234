@@ -18,5 +18,6 @@
 | `test_strata.py`             | ground layer prediction                                                  |
 | `test_wells.py`              | groundwater wells against textbook results                               |
 | `test_materials.py`          | material list and piping                                                |
+| `test_engineering.py`        | number of boreholes for a maximum length, flow rate variants, design checks, individual lengths, data sources check |
 | `test_i18n.py`               | every text has a German translation, and none is left over               |
 | `test_app_views.py`          | the whole page in Streamlit's test runner, every result view             |

@@ -30,6 +30,20 @@ class GeometryError(ValueError):
 class ReadResult:
     points: list[tuple[float, float]]  # metres, shifted so the lower left borehole area starts at (0, 0)
     notes: list[str] = field(default_factory=list)
+    lengths: list[float] = field(default_factory=list)  # per borehole from an attribute, or empty
+
+
+# attribute names that hold the borehole length (compared in lower case, without spaces, - and _)
+LENGTH_FIELDS = ("length", "len", "h", "laenge", "länge", "sondenlaenge", "sondenlänge", "bohrtiefe", "tiefe",
+                 "depth", "endteufe", "teufe", "boreholelength", "lengthm", "laengem", "tiefem")
+
+
+def _length_field(reader) -> str | None:
+    for f in reader.fields[1:]:
+        name, kind = f[0], f[1]
+        if kind in ("N", "F") and name.lower().replace(" ", "").replace("_", "").replace("-", "") in LENGTH_FIELDS:
+            return name
+    return None
 
 
 def read_shapefile(files: dict[str, bytes]) -> ReadResult:
@@ -51,6 +65,15 @@ def read_shapefile(files: dict[str, bytes]) -> ReadResult:
         raise GeometryError(t("The shapefile contains {kind} features. Each borehole must be a point.",
                               kind=reader.shapeTypeName.lower()))
     raw = [tuple(p[:2]) for s in shapes for p in s.points]
+    length_field = _length_field(reader)
+    lengths = []
+    if length_field and all(len(s.points) == 1 for s in shapes):  # one value per point
+        try:
+            lengths = [float(r[length_field]) for r in reader.records()]
+        except (TypeError, ValueError):
+            lengths = []
+        if not lengths or any(not h > 0 for h in lengths):
+            lengths = []
     if not raw:
         raise GeometryError(t("The shapefile contains no points."))
 
@@ -70,7 +93,11 @@ def read_shapefile(files: dict[str, bytes]) -> ReadResult:
 
     x0 = min(x for x, _ in points)
     y0 = min(y for _, y in points)
-    return ReadResult([(round(x - x0, 3), round(y - y0, 3)) for x, y in points], notes)
+    if lengths:
+        notes.append(t("Borehole lengths read from the attribute \"{field}\" ({lo:.0f} to {hi:.0f} m). They are used "
+                       "when a given length is checked (Calculation).", field=length_field, lo=min(lengths),
+                       hi=max(lengths)))
+    return ReadResult([(round(x - x0, 3), round(y - y0, 3)) for x, y in points], notes, lengths)
 
 
 def _collect_parts(files: dict[str, bytes]) -> dict[str, bytes]:

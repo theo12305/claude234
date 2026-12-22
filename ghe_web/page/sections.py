@@ -76,7 +76,7 @@ def section_inputs(page: Page, section, border: bool = True) -> tuple[SectionInp
         values = variant.defaults()
         if variant.key == chosen.variant:
             values.update(chosen.values)
-        simple = [p for p in variant.properties if p.kind not in ("monthly", "points", "hourly", "layers")
+        simple = [p for p in variant.properties if p.kind not in ("monthly", "points", "lengths", "hourly", "layers")
                   and not (page.simple and (section.key, p.key) in guidance.SIMPLE_HIDDEN)]
         layer_props = [p for p in variant.properties if p.kind == "layers"]
         point_props = [p for p in variant.properties if p.kind == "points"]
@@ -91,8 +91,13 @@ def section_inputs(page: Page, section, border: bool = True) -> tuple[SectionInp
             lead = preset_pickers(variant, prefix, values)  # drop-downs share the grid with the fields
             for prop in hourly_props:
                 values[prop.key] = hourly_input(prop, values[prop.key], f"{prefix}.{prop.key}")
+            length_props = [p for p in variant.properties if p.kind == "lengths"]
             for prop in point_props:
-                values[prop.key] = points_input(prop, values[prop.key], f"{prefix}.{prop.key}")
+                if length_props:  # positions and individual lengths in one table
+                    values[prop.key], values[length_props[0].key] = points_input(
+                        prop, values[prop.key], f"{prefix}.{prop.key}", values[length_props[0].key])
+                else:
+                    values[prop.key] = points_input(prop, values[prop.key], f"{prefix}.{prop.key}")
             # Simple mode: specialist fields under "More options" (still read and used); Expert: all in line.
             # Simple: fields a drop-down fills in (rock type, pipe, grout, ...) go under "More options" too
             filled = {k for group in variant.presets for option in group.options.values() for k in option}
@@ -164,6 +169,10 @@ def read_steps(page: Page, grouped: dict[str, list]) -> None:
             if step == page.steps["Site"] and "site_plan_done" in st.session_state:
                 st.success(t("Borefield set to an irregular field with the {n} positions from the site plan.",
                              n=st.session_state.pop("site_plan_done")), icon=":material/check_circle:")
+            if step == page.steps["Site"] and "layout_done" in st.session_state:
+                st.success(t("Borefield set to an irregular field with the {n} positions of the layout found. Size "
+                             "it again for the results of this layout.", n=st.session_state.pop("layout_done")),
+                           icon=":material/check_circle:")
             if step == page.steps["Borehole"] and "well_plan_done" in st.session_state:
                 st.success(t("Wells set from the site plan: {p} production and {i} injection well(s), {d:.0f} m apart, "
                              "{b:.0f} m to the parcel border downstream.", **st.session_state.pop("well_plan_done")),
