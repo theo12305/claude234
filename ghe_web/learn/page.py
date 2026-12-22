@@ -561,10 +561,12 @@ def _study_projects() -> None:
     frames = []
     with st.spinner(t("Sizing the three projects for every value...")):
         for project in projects.PROJECTS:
-            inputs, result, _ = _sized((project.key, ()))
+            stored = projects.stored().get(project.key)
+            inputs = project.inputs()
             df = _study((project.key, ()), param).copy()
             now = projects.value(inputs, p)
-            base = result.borehole_length
+            # the stored length of the example, so the other two projects need not be sized
+            base = stored["length"] if stored else _sized((project.key, ()))[1].borehole_length
             df["Value"] = df["Value"] / now
             df["Length"] = df["Length"] / base
             df["Project"] = project.title

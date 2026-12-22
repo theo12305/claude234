@@ -111,8 +111,9 @@ def test_learn_page_opens(language):
     at.session_state["learn_in.house.load.simulation_period"] = 20
     from ghe_web.learn.page import TABS
     with i18n.using(language):
-        at.session_state["learn_tab"] = i18n.t(TABS["explore"])  # only the open tab is drawn
+        explore = i18n.t(TABS["explore"])
     for study in STUDIES:
+        at.session_state["learn_tab"] = explore  # only the open tab is drawn (the test runner forgets the tab)
         at.session_state["learn_study"] = study
         at.run()
         assert not at.exception, (study, [e.value for e in at.exception])
