@@ -19,6 +19,7 @@ from .. import i18n
 from ..charts import palette, result_charts
 from ..core import analysis, model
 from ..i18n import fmt, t
+from ..page import lazy
 from ..page import look as ui
 from . import explain, glossary, projects, sources
 from .text import L
@@ -135,8 +136,17 @@ def _sensitivities(case: tuple) -> dict | None:
     return None
 
 
+def _stored(case: tuple, part: str):
+    """A study of an unedited example, precomputed in examples.json (tools/learn_examples.py), or None."""
+    key, changes = case
+    return None if changes else projects.stored().get(key, {}).get(part)
+
+
 @st.cache_data(max_entries=30, show_spinner=False)
 def _study(case: tuple, param: str) -> pd.DataFrame:
+    stored = (_stored(case, "studies") or {}).get(param)
+    if stored is not None:
+        return pd.DataFrame(stored)
     p = projects.BY_PARAM[tuple(param.split("."))]
     inputs = _sized(case)[0]
     return projects.study(inputs, p, projects.study_values(inputs, p, n=7))
@@ -144,7 +154,8 @@ def _study(case: tuple, param: str) -> pd.DataFrame:
 
 @st.cache_data(max_entries=6, show_spinner=False)
 def _regeneration(case: tuple) -> pd.DataFrame:
-    return projects.regeneration_study(_sized(case)[0])
+    stored = _stored(case, "regeneration")
+    return pd.DataFrame(stored) if stored is not None else projects.regeneration_study(_sized(case)[0])
 
 
 @st.cache_resource(max_entries=4, show_spinner=False)
@@ -154,22 +165,7 @@ def _ground(case: tuple, years: int):
 
 @st.cache_data(max_entries=6, show_spinner=False)
 def _borehole(case: tuple) -> dict:
-    import copy
-    inputs, result, _ = _sized(case)
-    out = {"grout": [], "flow": []}
-    for kg in (0.8, 1.6, 2.4):
-        trial = copy.deepcopy(inputs)
-        trial["pipe"].values["k_g"] = kg
-        r = model.size(trial)
-        out["grout"].append({"Value": kg, "Rb": r.borehole_resistance, "Length": r.borehole_length})
-    base = float(inputs["flow"].values["mfr"])
-    for factor in (0.4, 0.7, 1.0, 1.5):
-        trial = copy.deepcopy(inputs)
-        trial["flow"].values["mfr"] = round(base * factor, 3)
-        r = model.size(trial)
-        out["flow"].append({"Value": round(base * factor, 3), "Rb": r.borehole_resistance, "Length": r.borehole_length,
-                            "Re": r.reynolds})
-    return out
+    return _stored(case, "borehole") or projects.borehole_study(_sized(case)[0])
 
 
 @st.cache_data(show_spinner=False)
@@ -219,16 +215,16 @@ def page(state) -> None:
     _project_card(project, case, result, key_results)
     names = [t(v) for v in TABS.values()]
     tab = dict(zip(TABS, st.tabs(names, key="learn_tab", on_change="rerun")))
-    with tab["params"]:
-        _parameters(project, case, inputs)
-    with tab["result"]:
-        _result(project, inputs, result, key_results)
-    with tab["explore"]:
-        _explore(project, case, inputs, result)
-    with tab["glossary"]:
-        glossary_tab()
-    with tab["literature"]:
-        literature_tab()
+    draw = {"params": lambda: _parameters(project, case, inputs),
+            "result": lambda: _result(project, inputs, result, key_results),
+            "explore": lambda: _explore(project, case, inputs, result),
+            "glossary": glossary_tab, "literature": literature_tab}
+    for name, content in draw.items():  # only the open tab is drawn: the studies size the project many times
+        if lazy.is_open(tab[name]):
+            with tab[name], lazy.drawn(f"learn.{name}"):
+                content()
+        else:
+            lazy.keep(f"learn.{name}")
 
 
 def _project_card(project: projects.Project, case: tuple, result, key_results) -> None:
@@ -567,10 +563,12 @@ def _study_projects() -> None:
     frames = []
     with st.spinner(t("Sizing the three projects for every value...")):
         for project in projects.PROJECTS:
-            inputs, result, _ = _sized((project.key, ()))
+            stored = projects.stored().get(project.key)
+            inputs = project.inputs()
             df = _study((project.key, ()), param).copy()
             now = projects.value(inputs, p)
-            base = result.borehole_length
+            # the stored length of the example, so the other two projects need not be sized
+            base = stored["length"] if stored else _sized((project.key, ()))[1].borehole_length
             df["Value"] = df["Value"] / now
             df["Length"] = df["Length"] / base
             df["Project"] = project.title

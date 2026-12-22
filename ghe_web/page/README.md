@@ -19,3 +19,4 @@ The parts of the page that `app.py` calls, in the order they appear on screen. T
 | `calculation.py`  | the calculation and the calculate bar at the bottom                                      |
 | `design_check.py` | the design check step                                                                    |
 | `results_tab.py`  | the 📊 Results and 🔬 Further analysis tabs (the views themselves are in `results/`)       |
+| `lazy.py`         | tabs drawn only while open (results, further analysis, Learn), keeping their widget values |

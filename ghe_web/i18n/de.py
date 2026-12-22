@@ -818,6 +818,7 @@ DE: dict[str, str] = {
     "Loading the parcel from the cadastre of {state}...": "Flurstück wird aus dem Kataster von {state} geladen …",
     "Location": "Standort",
     "Logo (PNG or JPEG)": "Logo (PNG oder JPEG)",
+    "Logo: {name}": "Logo: {name}",
     "Logs further away are not used. Nearer logs weigh more (1 / distance²).":
         "Weiter entfernte Bohrungen werden nicht verwendet. Nähere Bohrungen zählen stärker (1 / Abstand²).",
     "Long-term drift": "Langzeitentwicklung",

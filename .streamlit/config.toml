@@ -24,3 +24,7 @@ toolbarMode = "minimal"
 
 [browser]
 gatherUsageStats = false
+
+[global]
+# Lazy tabs (ghe_web/page/lazy.py) give their widgets back their own values through the session state.
+disableWidgetStateDuplicationWarning = true

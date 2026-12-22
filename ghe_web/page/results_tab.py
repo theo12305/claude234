@@ -10,7 +10,7 @@ import streamlit as st
 from ghe_web import results
 from ghe_web.core import analysis, checks, model
 from ghe_web.i18n import t
-from ghe_web.page import calculation, design_check, look, project
+from ghe_web.page import calculation, design_check, lazy, look, project
 from ghe_web.page.state import Page
 from ghe_web.results import registry as results_registry
 from ghe_web.results import sheet as results_sheet
@@ -38,6 +38,14 @@ def empty_state(page: Page, action: str) -> None:
 def draw(page: Page, found_checks: list[checks.Check]) -> None:
     """The results sheet: the answer card, then every result view switched on, then the downloads."""
     action = calculation.action(page)
+    results_tab, analysis_tab = page.step_tabs[page.steps["results"]], page.step_tabs[page.step("analysis")]
+    results_open, analysis_open = lazy.is_open(results_tab), lazy.is_open(analysis_tab)
+    if not results_open:
+        lazy.keep("results")
+    if not analysis_open:
+        lazy.keep("analysis")
+    if not (results_open or analysis_open):  # drawn only while open (ghe_web/page/lazy.py)
+        return
     ctx = None
     if "result_json" in st.session_state:
         sized_json = st.session_state.result_json
@@ -49,31 +57,38 @@ def draw(page: Page, found_checks: list[checks.Check]) -> None:
                           show_design_check=functools.partial(design_check.show_design_check, page),
                           project_json=functools.partial(project.project_json, page))
 
-    with page.step_tabs[page.steps["results"]]:
-        if "calc_error" in st.session_state:
-            st.error(t("The calculation failed: {error}", error=st.session_state.calc_error), icon=":material/error:")
-        if ctx is None:
-            empty_state(page, action)
-        else:
-            if ctx.sized_json != page.current_json:
-                st.warning(t("The inputs changed since this result was calculated. Press **{action}** to update it.",
-                             action=action), icon=":material/update:")
-            sections = results_registry.sheet_views(ctx)
-            shown = [view for view in sections if results_sheet.section_on(view.key)]
-            with st.container(horizontal=True, key="sheetbar", gap="small"):
-                look.contents_bar([("answer", t("Answer"))] + [(v.key, t(v.title)) for v in shown] +
-                                  [("export", t("Downloads"))])
-                results_sheet.customize(sections)
-            st.html("<div id='sec-answer'></div>")
-            results_summary.answer_section(ctx)
-            for number, view in enumerate(shown, start=1):  # every section switched on, one below the other
-                st.html(look.sheet_heading(view.key, t(view.title)))
-                results_registry.render(view, ctx, number)
-            st.html(look.sheet_heading("export", t("Downloads")))
-            results_registry.render(results_registry.get("export"), ctx, len(shown) + 1)
+    if results_open:
+        with results_tab, lazy.drawn("results"):
+            _results_sheet(page, ctx, action)
+    if analysis_open:
+        with analysis_tab, lazy.drawn("analysis"):
+            if ctx is None:
+                st.info(t("The further analysis starts from a result. Calculate first."), icon=":material/info:")
+            else:
+                results_registry.render(results_registry.get("analysis"), ctx, 1)
 
-    with page.step_tabs[page.step("analysis")]:
-        if ctx is None:
-            st.info(t("The further analysis starts from a result. Calculate first."), icon=":material/info:")
-        else:
-            results_registry.render(results_registry.get("analysis"), ctx, 1)
+
+def _results_sheet(page: Page, ctx, action: str) -> None:
+    """The answer card, then every result view switched on, then the downloads."""
+    if "calc_error" in st.session_state:
+        st.error(t("The calculation failed: {error}", error=st.session_state.calc_error), icon=":material/error:")
+    if ctx is None:
+        empty_state(page, action)
+    else:
+        if ctx.sized_json != page.current_json:
+            st.warning(t("The inputs changed since this result was calculated. Press **{action}** to update it.",
+                         action=action), icon=":material/update:")
+        sections = results_registry.sheet_views(ctx)
+        shown = [view for view in sections if results_sheet.section_on(view.key)]
+        with st.container(horizontal=True, key="sheetbar", gap="small"):
+            look.contents_bar([("answer", t("Answer"))] + [(v.key, t(v.title)) for v in shown] +
+                              [("export", t("Downloads"))])
+            results_sheet.customize(sections)
+        st.html("<div id='sec-answer'></div>")
+        results_summary.answer_section(ctx)
+        for number, view in enumerate(shown, start=1):  # every section switched on, one below the other
+            st.html(look.sheet_heading(view.key, t(view.title)))
+            results_registry.render(view, ctx, number)
+        st.html(look.sheet_heading("export", t("Downloads")))
+        results_registry.render(results_registry.get("export"), ctx, len(shown) + 1)
+
