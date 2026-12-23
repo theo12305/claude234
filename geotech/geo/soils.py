@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from geo.i18n import t
+from geo.i18n import EN, t
 
 # colours by name after DIN 4023 (soil group -> hue); the RGB values are this app's own choice for screen and print
 YELLOW, ORANGE, OLIVE, VIOLET = "#f7e463", "#f5a94a", "#a5a552", "#9a76b5"
@@ -193,6 +193,12 @@ _WORDS = [("oberboden", "Mu"), ("lößlehm", "Löl"), ("löß", "Lö"), ("faulsc
 _WORDS.sort(key=lambda w: -len(w[0]))
 _ADJ = sorted([(k.adjective, k.code) for k in _KINDS if k.adjective] + [("torfig", "H"), ("humushaltig", "H")],
               key=lambda w: -len(w[0]))
+# the same words in English, so that an English log is read as well
+_plain = lambda word: re.sub(r"\s*\(.*\)", "", EN[word]).lower()  # noqa: E731
+_WORDS = sorted(dict([*_WORDS, *((_plain(k.name), k.code) for k in _KINDS), ("made ground", "A"), ("glacial till", "Lg"), ("till", "Lg"), ("loam", "L"),
+                      ("marl", "Mg"), ("marsh clay", "Kl"), ("granite", "Pl"), ("gneiss", "Ma"), ("schist", "Bl"), ("shale", "Tst"), ("coal", "Stk")]).items(), key=lambda w: -len(w[0]))
+_ADJ = sorted(dict([*_ADJ, *((_plain(k.adjective), k.code) for k in _KINDS if k.adjective), ("peaty", "H")]).items(), key=lambda w: -len(w[0]))
+_WEAK, _STRONG = ("sehr schwach", "schwach", "very slightly", "slightly"), ("sehr stark", "stark", "very")
 
 
 def from_text(text: str) -> Soil:
@@ -208,11 +214,11 @@ def from_text(text: str) -> Soil:
     for chunk in re.split(r"[,;()\n]", raw.lower()):
         rest = chunk.strip()
         for word, code in _ADJ:
-            m = re.search(rf"(sehr schwach|schwach|sehr stark|stark)?\s*\b{word}(e[rsnm]?)?\b", rest)
+            m = re.search(rf"({'|'.join(_WEAK + _STRONG)})?\s*\b{word}(e[rsnm]?)?\b", rest)
             if m:
                 g = m.group(1) or ""
                 if code not in [c for c, _ in seconds]:
-                    seconds.append((code, -1 if "schwach" in g else 1 if "stark" in g else 0))
+                    seconds.append((code, -1 if g in _WEAK else 1 if g in _STRONG else 0))
                 rest = rest[:m.start()] + " " + rest[m.end():]
         found = []
         for word, code in _WORDS:
@@ -226,7 +232,7 @@ def from_text(text: str) -> Soil:
                 fill = True
             elif not mains or (len(found) > 1 and len(mains) < 2):
                 mains.append(code)
-        if len(found) > 1 and " bis " in chunk:
+        if len(found) > 1 and re.search(" bis | to ", chunk):
             joint = "-"
     soil = Soil(tuple(mains), tuple(seconds), joint)
     if fill:

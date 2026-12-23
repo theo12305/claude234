@@ -8,21 +8,21 @@ import re
 import warnings
 
 from geo import soils
-from geo.i18n import t
+from geo.i18n import EN, language, t
 from geo.model import HOLE_KINDS, Hole, Layer, Project, Water, new_id
 
 COLUMNS = {
     "hole": ("bohrung", "aufschluss", "name", "bohrungsname", "borehole", "hole", "id"),
     "x": ("x", "rechtswert", "ostwert", "easting", "e", "ost"),
     "y": ("y", "hochwert", "nordwert", "northing", "n", "nord"),
-    "z": ("z", "ansatzhöhe", "ansatzhoehe", "höhe", "hoehe", "gok", "mnhn", "m nhn", "elevation", "level"),
+    "z": ("z", "ansatzhöhe", "ansatzhoehe", "höhe", "hoehe", "gok", "mnhn", "m nhn", "elevation", "level", "ground level"),
     "kind": ("art", "typ", "type", "kind"),
     "top": ("von", "ok", "oberkante", "from", "top"),
-    "bottom": ("bis", "uk", "unterkante", "tiefe", "to", "bottom", "base"),
+    "bottom": ("bis", "uk", "unterkante", "tiefe", "to", "bottom", "base", "depth"),
     "text": ("beschreibung", "bodenart", "benennung", "description", "text", "soil"),
-    "code": ("kurzzeichen", "code", "kurzform", "petrographie"),
+    "code": ("kurzzeichen", "code", "kurzform", "petrographie", "short form", "symbol"),
     "state": ("konsistenz", "lagerungsdichte", "zustand", "lagerung", "state", "consistency", "density"),
-    "group": ("bodengruppe", "gruppe", "din 18196", "group"),
+    "group": ("bodengruppe", "gruppe", "din 18196", "group", "soil group"),
     "colour": ("farbe", "colour", "color"),
     "lime": ("kalk", "kalkgehalt", "lime"),
     "water": ("grundwasser", "gw", "wasser", "wasserstand", "ruhewasser", "groundwater", "water"),
@@ -33,6 +33,15 @@ BK1;BK;500000,00;5700000,00;52,40;2026-03-02;3,10;0,00;0,40;Mutterboden;Mu;;;dun
 BK1;BK;500000,00;5700000,00;52,40;2026-03-02;3,10;0,40;2,80;Feinsand, schwach schluffig;fS,u';mitteldicht;SU;braun;o
 BK1;BK;500000,00;5700000,00;52,40;2026-03-02;3,10;2,80;6,50;Ton, schluffig;T,u;steif;TL;grau;+
 """
+TEMPLATE_EN = """Borehole;Type;Easting;Northing;Ground level;Date;Groundwater;From;To;Description;Short form;State;Soil group;Colour;Lime
+BK1;BK;500000.00;5700000.00;52.40;2026-03-02;3.10;0.00;0.40;Topsoil;Mu;;;dark brown;
+BK1;BK;500000.00;5700000.00;52.40;2026-03-02;3.10;0.40;2.80;Fine sand, slightly silty;fS,u';medium dense;SU;brown;o
+BK1;BK;500000.00;5700000.00;52.40;2026-03-02;3.10;2.80;6.50;Clay, silty;T,u;stiff;TL;grey;+
+"""
+
+
+def template() -> str:
+    return TEMPLATE if language() == "de" else TEMPLATE_EN
 
 
 def number(value) -> float | None:
@@ -95,7 +104,7 @@ def header(row: list) -> dict[str, int]:
 
 def _state(value: str) -> str:
     v = value.strip().lower()
-    return next((s for s in soils.STATES if v in (s, t(s))), "")
+    return next((s for s in soils.STATES if v in (s, EN[s])), "")
 
 
 def read_table(rows: list[list], taken: list[Hole] = ()) -> tuple[list[Hole], list[str]]:
@@ -103,9 +112,9 @@ def read_table(rows: list[list], taken: list[Hole] = ()) -> tuple[list[Hole], li
     if not rows:
         return [], [t("Die Tabelle ist leer.")]
     cols = header(rows[0])
-    missing = [n for k, n in (("hole", "Bohrung"), ("bottom", "bis")) if k not in cols]
+    missing = [n for k, n in (("hole", t("Bohrung")), ("bottom", t("bis"))) if k not in cols]
     if "text" not in cols and "code" not in cols:
-        missing.append("Beschreibung / Kurzzeichen")
+        missing.append(t("Beschreibung") + " / " + t("Kurzzeichen"))
     if missing:
         return [], [t("Spalten fehlen in der Kopfzeile: {cols}", cols=", ".join(missing))]
     holes: dict[str, Hole] = {}
@@ -195,7 +204,7 @@ def read_layers(text: str) -> tuple[list[Layer], list[str]]:
             notes.append(t("Zeile {n}: Lücke oder Überschneidung bei {a:.2f} m.", n=n, a=last))
         words = m.group(3).strip()
         # of a range ("steif bis halbfest") the softer or looser state counts
-        state = next((s for s in soils.STATES if re.search(rf"(?<!sehr )\b{s}\b", words.lower())), "")
+        state = next((s for s in soils.STATES if re.search(rf"(?<!sehr )\b{s}\b|(?<!very )(?<!medium )\b{EN[s]}\b", words.lower())), "")
         layers.append(Layer(bottom, words, "", state))
     return layers, notes
 

@@ -190,9 +190,9 @@ EN = {
     "Mit einheitlicher Durchlässigkeit gerechnet: Unterschiede zwischen den Schichten können das Ergebnis verschlechtern.":
         "Calculated with uniform permeability: differences between the layers can make the result worse.",
     "Mittlere Versickerungsfläche": "Mean infiltration area", "Mittlere Versickerungsfläche und zulässige Einstauhöhe eingeben.": "Enter mean infiltration area and allowable ponding depth.",
-    "Mulde": "Trough", "Rigole": "Infiltration trench", "Schacht": "Shaft", "Fläche": "Area", "Sieblinie": "grading curve", "Durchlässigkeitsversuch im Labor": "permeability test in the laboratory",
+    "Mulde": "Swale", "Rigole": "Infiltration trench", "Schacht": "Shaft", "Fläche": "Area", "Sieblinie": "grading curve", "Durchlässigkeitsversuch im Labor": "permeability test in the laboratory",
     "kleinflächiger Feldversuch": "small-scale field test", "großflächiger Feldversuch": "large-scale field test",
-    "Mulde, Ausgabe 2005: V [m³]": "Trough, 2005 edition: V [m³]", "Mulde, Ausgabe 2024: A_S [m²]": "Trough, 2024 edition: A_S [m²]", "Mächtigkeit": "thickness",
+    "Mulde, Ausgabe 2005: V [m³]": "Swale, 2005 edition: V [m³]", "Mulde, Ausgabe 2024: A_S [m²]": "Swale, 2024 edition: A_S [m²]", "Mächtigkeit": "thickness",
     "Nach der Absenkung Auftrieb der Baugrubensohle prüfen, wenn darunter eine dichte Schicht über Grundwasser liegt. Entnahme und Einleitung brauchen eine wasserrechtliche Erlaubnis.":
         "After lowering, check uplift of the excavation base if a low-permeability layer above groundwater lies below it. Abstraction and discharge need a water permit.",
     "Nenner": "Denominator", 
@@ -213,7 +213,7 @@ EN = {
     "Setzung [cm]": "Settlement [cm]", "Setzung nicht berechnet: Für mindestens eine Schicht fehlt Es.": "Settlement not calculated: Es is missing for at least one layer.",
     "Sohle der Anlage": "Base of the facility", "Spanne": "Range", "Spanne kf / 3 bis 3 · kf": "Range kf / 3 to 3 · kf",
     "Speicher je Meter durch die Versickerung bei vollem Einstau": "storage per metre divided by the infiltration when full", "Speicherkoeffizient s_R": "Storage coefficient s_R",
-    "Speichervolumen der Mulde": "Storage volume of the trough",
+    "Speichervolumen der Mulde": "Storage volume of the swale",
     "Stationärer Zustand, waagerechter Grundwasserleiter, vollkommene Brunnen. Die Formel von Sichardt für die Reichweite ist eine Erfahrungsformel.":
         "Steady state, horizontal aquifer, fully penetrating wells. Sichardt's formula for the reach is empirical.",
     "Strömung: {name}": "Seepage: {name}", "Umströmte Wand, breite Baugrube: h_m [m]": "Flow around a wall, wide excavation: h_m [m]",

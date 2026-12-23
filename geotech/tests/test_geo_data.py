@@ -145,3 +145,22 @@ def test_no_forbidden_imports():
         assert "ghe_web" not in text, f
         if f.parent.name != "page":
             assert not re.search(r"^\s*(import|from) streamlit", text, re.M), f
+
+
+def test_english_logs_and_example():
+    """An English log is read like a German one, and the example gives the same ground in both languages."""
+    code = lambda text: soils.to_code(soils.from_text(text))  # noqa: E731
+    assert [code(v) for v in ("Fine sand, slightly silty", "very silty fine sand", "silty clay", "Fill (sand, gravelly)", "Glacial till", "Gravel to sand")] == ["fS,u'", "fS,u*", "T,u", "A[S,g]", "Lg", "G-S"]
+    layers, notes = tables.read_layers("0.00 - 0.40 m Topsoil\n0.4 to 2 m Sand, medium dense\n5 m Clay, stiff to very stiff\n7 m Clay, very soft")
+    assert [la.state for la in layers] == ["", "mitteldicht", "steif", "breiig"] and not notes
+    seen = {}
+    for lang in ("de", "en"):
+        set_language(lang)
+        p = example.project()
+        seen[lang] = [(la.soil, la.soil_group, la.state) for h in p.holes for la in h.layers], [(u.code, u.group, u.kf, u.qc, u.phi) for u in p.units]
+        holes, notes = tables.read_table(tables.text_rows(tables.template()))
+        assert not notes and [la.state for la in holes[0].layers] == ["", "mitteldicht", "steif"]
+        if lang == "en":
+            assert not set(model.to_json(p)) & set("äöüßÄÖÜ")
+    set_language("de")
+    assert seen["de"] == seen["en"]

@@ -304,7 +304,7 @@ def section(p: Project, g: ground.Ground, sec: Section, width: float = 420.0) ->
     ratio = num(ex, 0 if float(ex).is_integer() else 1)
     title_block(s, p, f"{t('Baugrundschnitt')} {sec.name}", [
         (t("Länge"), f"{num(cut.length, 1)} m"), (t("Längenmaßstab"), f"1 : {n_len}"),
-        (t("Höhenmaßstab"), f"1 : {num(n_h, 0 if float(n_h).is_integer() else 1)}"), (t("Überhöhung"), f"{ratio}-fach"),
+        (t("Höhenmaßstab"), f"1 : {num(n_h, 0 if float(n_h).is_integer() else 1)}"), (t("Überhöhung"), t("{x}-fach", x=ratio)),
         (t("Höhensystem"), p.height_system)], margin, height - 30, width - 2 * margin)
     return s
 

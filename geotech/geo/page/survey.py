@@ -36,7 +36,7 @@ def importer() -> None:
     st.markdown(t("Eine Tabelle mit einer Zeile je Schicht. Spalten: Bohrung, Rechtswert, Hochwert, Ansatzhöhe, Grundwasser, "
                   "von, bis, Beschreibung, Kurzzeichen, Zustand, Bodengruppe. Pflicht sind Bohrung, bis und Beschreibung oder "
                   "Kurzzeichen."))
-    st.download_button(t("Vorlage (CSV)"), "\ufeff" + tables.TEMPLATE, "vorlage_bohrungen.csv", "text/csv", on_click="ignore",
+    st.download_button(t("Vorlage (CSV)"), "\ufeff" + tables.template(), t("vorlage_bohrungen.csv"), "text/csv", on_click="ignore",
                        icon=":material/download:")
     n = st.session_state.get("import_no", 0)
     up = st.file_uploader(t("CSV- oder Excel-Datei"), ["csv", "txt", "xlsx", "xlsm"], key=f"import.{n}")

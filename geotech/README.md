@@ -19,6 +19,7 @@ and field tests, and calculates foundations, excavations, slopes, walls, dewater
 | `geo/` | the package, see [geo/README.md](geo/README.md) |
 | `fonts/` | DejaVu Sans for the PDF files (free licence) |
 | `tests/` | see [tests/README.md](tests/README.md) |
+| `docs/` | builds the PDF "physics and sources": `python docs/build.py de\|en out.pdf`; texts in `text_de.py` and `text_en.py`, numbers and drawings from the app |
 
 ## Sources and limits
 

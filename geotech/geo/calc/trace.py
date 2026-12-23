@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from geo.ground import Column
 from geo.i18n import num, t
 
-NORMS = "DIN EN 1997-1:2014-03 mit NA, DIN 1054"
+NORMS = "DIN EN 1997-1:2014-03 + NA, DIN 1054"
 WATER = 10.0  # kN/m³
 
 # DIN 1054:2010-12, tables A 2.1 to A 2.3 (values as printed in Ziegler, Geotechnische Nachweise, tables 1-5 to 1-7)

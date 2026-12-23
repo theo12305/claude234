@@ -461,7 +461,7 @@ EN = {
     "Vom Bohrprofil zur Berechnung": "From the borehole log to the calculation",
     "Unbenanntes Projekt": "Untitled project",
     "Eine Tabelle mit einer Zeile je Schicht. Spalten: Bohrung, Rechtswert, Hochwert, Ansatzhöhe, Grundwasser, von, bis, Beschreibung, Kurzzeichen, Zustand, Bodengruppe. Pflicht sind Bohrung, bis und Beschreibung oder Kurzzeichen.":
-        "A table with one row per layer. Columns: Bohrung, Rechtswert, Hochwert, Ansatzhöhe, Grundwasser, von, bis, Beschreibung, Kurzzeichen, Zustand, Bodengruppe. Required are Bohrung, bis and Beschreibung or Kurzzeichen.",
+        "A table with one row per layer. Columns: Borehole, Easting, Northing, Ground level, Groundwater, From, To, Description, Short form, State, Soil group. Required are Borehole, To and Description or Short form. German headers work as well.",
     "Vorlage (CSV)": "Template (CSV)",
     "CSV- oder Excel-Datei": "CSV or Excel file",
     "oder aus Excel kopieren und hier einfügen (mit Kopfzeile)": "or copy from Excel and paste here (with header row)",
@@ -472,7 +472,7 @@ EN = {
     "Schon vorhanden und wird ersetzt: {names}": "Already present and will be replaced: {names}",
     "Schichten aus Text einfügen": "Paste layers as text",
     "Eine Schicht je Zeile, zum Beispiel: 0,00 - 0,40 m Mutterboden, braun":
-        "One layer per line, for example: 0,00 - 0,40 m Mutterboden, braun",
+        "One layer per line, for example: 0.00 - 0.40 m Topsoil, brown",
     "„Nicht gemessen“ ist etwas anderes als „nicht angetroffen“: Eine Berechnung braucht eine klare Angabe.":
         "“Not measured” is not the same as “not encountered”: a calculation needs a clear statement.",
     "Messwerte einfügen": "Paste readings",
@@ -507,7 +507,7 @@ EN = {
     "Unterkante der Schicht unter Gelände. Neue Zeilen werden nach der Tiefe einsortiert.":
         "Base of the layer below ground. New rows are sorted by depth.",
     "Zum Beispiel „Feinsand, schwach schluffig“. Das Kurzzeichen wird daraus gelesen.":
-        "For example “Feinsand, schwach schluffig” (German terms). The short form is read from it.",
+        "For example “Fine sand, slightly silty”; German terms work as well. The short form is read from it.",
     "Leer lassen = aus der Beschreibung. Zum Beispiel fS,u',g* oder A[S,g]. ' = schwach, * = stark.":
         "Leave empty = from the description. For example fS,u',g* or A[S,g]. ' = slightly, * = very.",
     "Leer lassen = Vorschlag aus dem Kurzzeichen, im Profil mit „?“ gekennzeichnet.":
@@ -679,6 +679,11 @@ EN = {
     "Mudde": "Mud (Mudde)",
     "organisch": "organic",
     "Mutterboden": "Topsoil",
+    "vorlage_bohrungen.csv": "template_boreholes.csv",
+    "Annahme": "assumed",
+    "bis": "To",
+    "Eingabe": "entered",
+    "{x}-fach": "{x} times",
     "Verwitterungslehm": "Residual loam",
     "Hangschutt": "Hillside debris",
     "Löss": "Loess",

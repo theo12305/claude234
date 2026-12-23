@@ -13,7 +13,6 @@ from geo.page.survey import _clean, _num
 VALUES = {"gamma": ("γ [kN/m³]", "%.1f"), "gamma_sub": ("γ' [kN/m³]", "%.1f"), "phi": ("φ' [°]", "%.1f"),
           "c": ("c' [kN/m²]", "%.1f"), "cu": ("cu [kN/m²]", "%.0f"), "es": ("Es [MN/m²]", "%.1f"),
           "qc": ("qc [MN/m²]", "%.1f"), "kf": ("kf [m/s]", "%.1e")}
-OWN = "Eingabe"
 LIMITS = {"gamma": (9, 27), "gamma_sub": (0, 17), "phi": (0, 50), "c": (0, 500), "cu": (0, 1000), "es": (.05, 2000),
           "qc": (0, 100), "kf": (1e-14, 10)}
 
@@ -60,9 +59,9 @@ def _units() -> None:
         if code != u.code and soils.parse(code).mains:
             u.colour = soils.parse(code).colour
         changed = [k for k in VALUES if _num(r[k]) != getattr(u, k)]
-        source = _clean(r["source"])
-        if changed and source == u.source and u.source != OWN and uid:
-            source, redraw = (OWN if not u.source else f"{u.source} / {OWN}" if OWN not in u.source else u.source), True
+        source, own = _clean(r["source"]), t("Eingabe")
+        if changed and source == u.source and u.source != own and uid:
+            source, redraw = (own if not u.source else f"{u.source} / {own}" if own not in u.source else u.source), True
         if "es" in changed:
             u.ve = u.we = None  # an own value replaces the stress-dependent one
         u.name, u.code, u.group, u.state, u.source, u.confirmed = name, code, group, state, source, bool(r["ok"])
