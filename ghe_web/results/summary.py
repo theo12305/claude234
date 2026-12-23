@@ -4,7 +4,8 @@ from __future__ import annotations
 import streamlit as st
 
 from ghe_web import i18n
-from ghe_web.core import checks
+from ghe_web.charts import result_charts
+from ghe_web.core import checks, model
 from ghe_web.downloads import excel, pdf_report
 from ghe_web.i18n import fmt, t
 from ghe_web.page import look
@@ -84,6 +85,8 @@ def answer_section(ctx: Ctx) -> None:
                       t("{w:,.0f} W electrical", w=vals["pump_electric_w"]), ""))
     if sheet.on("tiles"):
         look.tiles(items if ui_mode == "expert" else items[:shown])
+    if sheet.on("field_plan"):
+        field_plan(ctx)
     if sheet.on("key_table"):
         key_results_table(key)
     if sheet.on("warnings"):
@@ -103,6 +106,23 @@ def answer_section(ctx: Ctx) -> None:
                            icon=":material/table_view:", on_click="ignore")
         st.download_button(t("Save project"), lambda: project_json().encode(),
                            f"{stem}.json", "application/json", icon=":material/save:", key="quick_save", on_click="ignore")
+
+
+def field_plan(ctx: Ctx) -> None:
+    """A small top view of the field that was sized, so the answer shows which boreholes it is about (in Simple mode
+    the Borefield map is not on the sheet). When the number of boreholes was sized on an irregular field, the
+    positions that are not used are drawn grey."""
+    found = ctx.sized_inputs.get("borefield")
+    if found is None or model.system(ctx.sized_inputs) != "closed":
+        return
+    used = result_charts.field_positions(found.values, found.variant)
+    entered = ctx.inputs.get("borefield")
+    available = None
+    if entered is not None and entered.variant == found.variant == "custom" and \
+            len(entered.values["points"]) > len(used):
+        available = result_charts.field_positions(entered.values, "custom")
+    st.altair_chart(result_charts.field_plan(used, available, ctx.result.borehole_length), width="content",
+                    key="answer_field_plan")
 
 
 def key_results_table(key) -> None:

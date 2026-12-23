@@ -522,3 +522,43 @@ def borehole_map_chart(table: pd.DataFrame, colour: str) -> alt.Chart:
                  alt.Tooltip("Percent:Q" if colour == "share" else "Change:Q", format=fmt_, title=title),
                  alt.Tooltip("x:Q", format=".1f"), alt.Tooltip("y:Q", format=".1f")],
     ).properties(width=440, height=440)
+
+
+def field_positions(borefield: dict, variant: str) -> list[tuple[float, float]]:
+    """Borehole positions in m of the borefield inputs (rectangular grid or the irregular positions)."""
+    if variant == "rectangular":
+        return [(i * borefield["B_1"], j * borefield["B_2"]) for i in range(borefield["N_1"])
+                for j in range(borefield["N_2"])]
+    return [(float(x), float(y)) for x, y in borefield["points"]]
+
+
+def field_plan(used: list[tuple[float, float]], available: list[tuple[float, float]] | None = None,
+               length: float | None = None) -> alt.Chart:
+    """Small top view of the sized borefield, true to scale. ``available``: all positions entered, when the sizing
+    used only some of them (grey rings for the others)."""
+    rows = [{"x": x, "y": y, "Kind": t("Borehole")} for x, y in used]
+    taken = {(round(x, 3), round(y, 3)) for x, y in used}
+    rows += [{"x": x, "y": y, "Kind": t("Position not used")} for x, y in available or ()
+             if (round(x, 3), round(y, 3)) not in taken]
+    data = pd.DataFrame(rows)
+    span = max(float(data["x"].max() - data["x"].min()), float(data["y"].max() - data["y"].min()), 1.0)
+    pad = span * 0.08 + 1.0
+    x0, y0 = float(data["x"].min()) - pad, float(data["y"].min()) - pad
+    kinds = [t("Borehole"), t("Position not used")]
+    xs, ys = (data["x"].max() - data["x"].min()) + 2 * pad, (data["y"].max() - data["y"].min()) + 2 * pad
+    width = 300
+    height = int(max(120, min(360, width * ys / xs)))
+    # equal scale on both axes: the longer side sets the metres per pixel
+    m_per_px = max(xs / width, ys / height)
+    x_dom = [x0, x0 + width * m_per_px]
+    y_dom = [y0, y0 + height * m_per_px]
+    size = int(max(12, min(70, 2200 / max(len(data), 1))))
+    title = t("{n} boreholes", n=len(used)) + (fmt(" × {x:.1f} m", x=length) if length else "")
+    return alt.Chart(data).mark_point(filled=True, size=size).encode(
+        x=alt.X("x:Q", title="x [m]", scale=alt.Scale(domain=x_dom, nice=False)),
+        y=alt.Y("y:Q", title="y [m]", scale=alt.Scale(domain=y_dom, nice=False)),
+        color=alt.Color("Kind:N", scale=alt.Scale(domain=kinds, range=[PIPE_UP, NEUTRAL]),
+                        legend=alt.Legend(orient="top", title=None) if available else None),
+        opacity=alt.condition(alt.datum.Kind == kinds[0], alt.value(1.0), alt.value(0.45)),
+        tooltip=[alt.Tooltip("x:Q", format=".1f", title="x [m]"), alt.Tooltip("y:Q", format=".1f", title="y [m]")],
+    ).properties(width=width, height=height, title=title)

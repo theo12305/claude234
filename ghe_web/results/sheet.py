@@ -25,8 +25,8 @@ SECTION_DEFAULTS = {"temperatures": True, "energy": True, "hourly": True, "groun
 
 # Parts of the sections: (id, title, on by default)
 PARTS: dict[str, list[tuple[str, str, bool]]] = {
-    "summary": [("tiles", "Key figures", True), ("key_table", "Table of the key results", False),
-                ("warnings", "Warnings", True)],
+    "summary": [("tiles", "Key figures", True), ("field_plan", "Plan of the borefield", True),
+                ("key_table", "Table of the key results", False), ("warnings", "Warnings", True)],
     "temperatures": [("temp_years", "Fluid temperature over the years", True),
                      ("temp_zoom", "Last year next to it (zoom)", True),
                      ("temp_last", "Last year with supply and return", False),
