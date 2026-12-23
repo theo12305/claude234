@@ -6,7 +6,7 @@ import string
 import geo
 from geo import lab, model, params, soils
 from geo.calc import consolidation, infiltration, pile
-from geo.draw import sheets
+from geo.draw import calc_sheets, sheets
 from geo import en, en_modules, trials
 from geo.i18n import EN
 

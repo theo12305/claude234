@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
+
 from geo import trials
-from geo.calc import consolidation, dewatering, footing, group, heave, infiltration, pitwall, slope, uplift, wall
+from geo.calc import beam, consolidation, dewatering, footing, group, heave, infiltration, pitwall, slipline, slope, uplift, wall
 from geo.calc.trace import FACTORS, Soil, stress
 from geo.i18n import t
 
@@ -69,6 +71,24 @@ def _inflow(kf: float, height: float, s: float, a: float, b: float) -> float:
     return dewatering.design(dewatering.Aquifer(kf, 0, height), a, b, s, 1).q_max
 
 
+def _lateral(dia: float, length: float, ei: float, nh: float, h: float, fixed: bool = False) -> beam.Line:
+    """Pile with k_s · D = nh · z [kN/m² per m of depth]."""
+    return beam.solve(np.linspace(0, length, 241), ei, lambda z: nh * z, forces=[(0, h)], fixed_turn=fixed)
+
+
+def _endless() -> float:
+    """1000 kN on a very long beam: M = P / (4 lambda)."""
+    x = np.linspace(-40, 40, 801)
+    return -beam.solve(x, 1e5, lambda _: 5e4, forces=[(400, 1000)]).m.min()
+
+
+def _janbu() -> float:
+    """ACADS 3(a): safety on the given slip line through the weak layer."""
+    a, weak = Soil("1", 0, 1, 18.84, 8.84, 20, 28.5), Soil("2", 0, 1, 18.84, 8.84, 10, 0)
+    m = slope.Model([(20, 27.75), (43, 27.75), (67.5, 40), (84, 40)], [(a, [(20, 27), (84, 27)]), (weak, [(20, 26.5), (84, 26.5)]), (a, [(20, 20), (84, 20)])])
+    return 1 / slipline.utilisation(m, [(41.85, 27.75), (44, 26.5), (63.5, 27), (73.31, 40)], slope._strength(m, False, 1), 1, 400)
+
+
 def run() -> list[dict]:
     closed = t("geschlossene Lösung")
     cases = [
@@ -99,6 +119,11 @@ def run() -> list[dict]:
         ("Trägerbohlwand: A_h,G [kN/m]", 78.757, _girders().g.a, .5, 2, "HTW Dresden, Übung Trägerbohlwand"),
         ("Einzelträger: E_ph [kN]", 301.422, .9 * 20 * 7.12 * 2 * pitwall.girder_width(2, .4, 35), .5, 1, "HTW Dresden, Übung Trägerbohlwand"),
         ("Tiefe Gleitfuge: A_max [kN/m]", 566.805, pitwall.kranz(1560.466, 204.217, 79.033, 109.415, 16.22, 35, 20), .5, 1, "HTW Dresden, Übung Tiefe Gleitfuge"),
+        ("Pfahl quer, H = 25 kN: Kopfverschiebung [mm]", 20.8, _lateral(.4, 24.19, 3.3e7 * math.pi * .4 ** 4 / 64, 500, 25).w[0] * 1000, .5, 1, "gemsoftware.ai, Example 2"),
+        ("Pfahl quer, H = 25 kN: max M [kNm]", 46.7, _lateral(.4, 24.19, 3.3e7 * math.pi * .4 ** 4 / 64, 500, 25).m.max(), .5, 1, "gemsoftware.ai, Example 2"),
+        ("Pfahl quer, Kopf eingespannt: M [kNm]", -271.1, _lateral(.6, 7.5, 31529e3 * math.pi * .6 ** 4 / 64, 30e3, 200, True).m[0], 1.0, 1, "Rocscience, RSPile Verification"),
+        ("Balken auf Boden, Einzellast in der Mitte: M [kNm]", 420.448, _endless(), .1, 1, "Hetényi"),
+        ("Gleiten auf schwacher Schicht, Janbu: η", 1.197, _janbu(), .5, 3, "ACADS 3(a), GeoStudio Verification 2.8"),
         ("Mulde, Ausgabe 2005: V [m³]", 4.50, infiltration.trough_volume(150, 15, 5.26e-5 / 2, 60, 87, 1.2), .5, 2, "Stadt Frankenthal, Studernheim West"),
         ("Mulde, Ausgabe 2024: A_S [m²]", 147.7, infiltration.trough_area(849, .2, 6e-7, 1440, 4.4, 1.2, False), .5, 1, "Stadt Templin, Herzfelde"),
         ("Rigole, Ausgabe 2024: L [m]", 54.50, infiltration.trench_length(11006, 6, 1.2, .95, infiltration.Rate(1e-5, False), 360, 16.7, 1.2), .5, 2, "Stadt Templin, Herzfelde"),

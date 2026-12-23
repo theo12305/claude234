@@ -313,8 +313,6 @@ EN = {
     "Aus einem Schnitt": "From a section",
     "Baugrund aus dem Schnitt": "Ground from the section",
     "Festigkeit bindiger Schichten": "Strength of cohesive layers",
-    "Mit „Gleitkreis suchen“ rechnen. Nach einer Änderung der Eingaben neu rechnen.":
-        "Calculate with “Search slip circle”. Calculate again after changing the inputs.",
     "Wandart": "Type of wall",
     "Wandhöhe": "Wall height",
     "Sohlbreite": "Base width",
@@ -351,7 +349,6 @@ EN = {
     "Station [m]": "Station [m]",
     "Höhe [m NHN]": "Height [m NHN]",
     "beide, ungünstigere": "both, more unfavourable",
-    "Suche den ungünstigsten Gleitkreis …": "Searching the most unfavourable slip circle …",
     "von der Gründungssohle bis zur Wandkrone": "from the foundation base to the top of the wall",
     "Zehe vorn": "Toe at the front",
     "Plattendicke": "Slab thickness",
@@ -381,11 +378,8 @@ EN = {
         "Bearing capacity: factors and averaging in the failure body to DIN 4017:2006-03. A new edition has been available since 2026-02; the comparison with it is outstanding.",
     "Setzung: DIN 4019, Spannungen nach Steinbrenner, kennzeichnender Punkt, Grenztiefe bei 20 % der Überlagerungsspannung, ohne Korrekturbeiwert.":
         "Settlement: DIN 4019, stresses after Steinbrenner, characteristic point, limit depth at 20 % of the overburden stress, without correction factor.",
-    "Böschung: Bishop mit Kreisen, DIN 4084, GEO-3.": "Slope: Bishop with circles, DIN 4084, GEO-3.",
     "Erddruck: aktiv nach Coulomb/Müller-Breslau, Mindesterddruck, DIN 4085. Kein Erdwiderstand.":
         "Earth pressure: active after Coulomb/Müller-Breslau, minimum earth pressure, DIN 4085. No passive resistance.",
-    "Bohrpfahl: Erfahrungswerte der EA-Pfähle, axialer Druck.":
-        "Bored pile: empirical values of the EA-Pfähle, axial compression.",
     "Teilsicherheitsbeiwerte: DIN 1054:2010-12, Tabellen A 2.1 bis A 2.3. Spätere Änderungen prüfen.":
         "Partial factors: DIN 1054:2010-12, tables A 2.1 to A 2.3. Check later amendments.",
     "Bodengruppe DIN 18196": "Soil group DIN 18196",

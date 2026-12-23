@@ -8,7 +8,7 @@ import pandas as pd
 import streamlit as st
 
 from geo import ground, i18n, report
-from geo.calc import footing, pile, slope, wall
+from geo.calc import footing, pile, slipline, slope
 from geo.calc.trace import FACTORS, NORMS, Refusal, Soil, control, soils_of
 from geo.draw import calc_sheets, scene
 from geo.i18n import num, t
@@ -315,8 +315,63 @@ def replace_soil(u) -> Soil:
 
 
 @st.cache_data(max_entries=40, show_spinner=False)
-def _slope_run(_model: slope.Model, stamp: str, sit: str, undrained: bool, depth: float, lang: str) -> slope.Result:
+def _slope_run(_model: slope.Model, stamp: str, sit: str, undrained: bool, depth: float, lang: str, method: str = "circle", layer: int | None = None, given=None):
+    if method != "circle":
+        return slipline.design(_model, sit, undrained, layer, given)
     return slope.design(_model, sit, undrained, depth)
+
+
+def _slope_method(d: dict, scope: str, m: slope.Model):
+    """Shape of the slip surface: method, index of the weak layer, given line."""
+    method = ui.choice(d, "method", t("Gleitfläche"), ["circle", "block", "line"], "circle",
+                       {"circle": t("Kreis (Bishop)"), "block": t("Blockgleiten (Janbu)"), "line": t("vorgegeben (Janbu)")}, scope=scope, horizontal=True,
+                       help=t("Blockgleiten: Rutschung auf einer schwachen Schicht oder Schichtgrenze, sucht die ungünstigste Lage. Vorgegeben: bekannte Gleitfläche, zum Beispiel aus "
+                              "Inklinometern."))
+    if method == "block":
+        names = [la.name for la, _ in m.layers]
+        i = ui.choice(d, "weak", t("Gleiten auf der Unterkante von"), list(range(len(names))), next((i for i, (la, _) in enumerate(m.layers) if la.cohesive), 0), names.__getitem__, scope=scope)
+        return method, i, None
+    if method == "line":
+        x0, x1 = m.surface[0][0], m.surface[-1][0]
+
+        def base():
+            zs = dict(x=[x0 + (x1 - x0) * v for v in (.25, .4, .6, .75)])
+            top = [slope.height(m, x) for x in zs["x"]]
+            return pd.DataFrame(d.get("own_line") or [[round(x, 2), round(z - dz, 2)] for x, z, dz in zip(zs["x"], top, (0, 2, 2, 0))], columns=["x", "z"], dtype=float)
+        out = ui.table(f"slipline.{d['mode']}", base, num_rows="dynamic", column_config={
+            "x": st.column_config.NumberColumn("x [m]", format="%.2f", required=True), "z": st.column_config.NumberColumn("z [m]", format="%.2f", required=True)})
+        pts = sorted((_num(r["x"]), _num(r["z"])) for r in out.to_dict("records") if _num(r["x"]) is not None and _num(r["z"]) is not None)
+        st.caption(t("Punkte der Gleitlinie. Der erste und der letzte Punkt liegen auf dem Gelände. Koordinaten wie in der Zeichnung: x = 0 am Böschungsfuß, z = 0 am Gelände der Bohrung; "
+                     "bei Schnitten Station und Höhe."))
+        d["own_line"] = [list(v) for v in pts]
+        return method, None, pts
+    return method, None, None
+
+
+def _nails(d: dict, scope: str, m: slope.Model) -> None:
+    if not ui.switch(d, "nailed", t("Bodennägel"), False, scope=scope):
+        return
+    zs = [z for _, z in m.surface]
+    lo, hi = min(zs), max(zs)
+
+    def base():
+        return pd.DataFrame(d.get("nails") or [[round(lo + (hi - lo) * v, 2), 6.0] for v in (.8, .5, .2)], columns=["z", "l"], dtype=float)
+    out = ui.table(f"nails.{d['mode']}", base, num_rows="dynamic", column_config={
+        "z": st.column_config.NumberColumn(t("Höhe des Nagelkopfs z [m]"), format="%.2f", required=True), "l": st.column_config.NumberColumn(t("Nagellänge [m]"), format="%.2f", min_value=.5, required=True)})
+    rows = [(_num(r["z"]), _num(r["l"])) for r in out.to_dict("records")]
+    d["nails"] = [list(v) for v in rows if None not in v]
+    c = st.columns(5)
+    vals = []
+    for box, (k, name, start, unit, text) in zip(c, (("ni", t("Neigung"), 10.0, "°", t("abwärts in den Boden")), ("ns", t("Abstand"), 1.5, "m", t("waagerecht, entlang der Böschung")),
+                                                      ("nt", "R_t,d", 180.0, "kN", t("Bemessungswiderstand des Stahls je Nagel")),
+                                                      ("nb", "T_d", 20.0, "kN/m", t("Bemessungswert des Herausziehwiderstands je Meter Nagel, aus Probebelastungen durch γ geteilt")),
+                                                      ("np", t("Kopf"), 50.0, "kN", t("Bemessungswiderstand von Kopfplatte und Außenhaut je Nagel")))):
+        with box:
+            vals.append(ui.field(d, k, name, start, unit, digits=1, scope=scope, help=text))
+    if None in vals:
+        raise Refusal(t("Alle Felder ausfüllen."))
+    m.nails = [slope.Nail(z, le, *vals) for z, le in d["nails"]]
+    m.place_nails()
 
 
 def slope_page() -> None:
@@ -350,100 +405,43 @@ def slope_page() -> None:
                               {"both": t("beide, ungünstigere"), "end": t("Endzustand (φ', c')"), "start": t("Anfangszustand (cu)")}, scope=scope)
         stamp = json.dumps([m.surface, [(asdict(la), b) for la, b in m.layers], m.water, [asdict(o) for o in m.loads], sit, state,
                             d["min_depth"]], default=float)
-        go = st.button(t("Gleitkreis suchen"), type="primary", icon=":material/calculate:")
+        try:
+            method, layer, given = _slope_method(d, scope, m)
+            _nails(d, scope, m)
+        except Refusal as e:
+            st.error(str(e))
+            return
+        stamp += json.dumps([method, layer, given, [asdict(n) for n in m.nails]])
+        go = st.button(t("Gleitkreis suchen") if method == "circle" else t("Rechnen"), type="primary", icon=":material/calculate:")
     with right:
         if go:
             st.session_state.slope_stamp = stamp
         if st.session_state.get("slope_stamp") != stamp:
-            ui.show(calc_sheets.slope_sheet(m))
-            st.info(t("Mit „Gleitkreis suchen“ rechnen. Nach einer Änderung der Eingaben neu rechnen."))
+            ui.show(calc_sheets.slope_sheet(m, line=given))
+            st.info(t("Mit „Gleitkreis suchen“ oder „Rechnen“ starten. Nach einer Änderung der Eingaben neu rechnen."))
             return
         runs = [False] if not fine else {"both": [False, True], "end": [False], "start": [True]}[state]
         try:
-            with st.spinner(t("Suche den ungünstigsten Gleitkreis …")):
-                results = [_slope_run(m, stamp, sit, u, d["min_depth"], i18n.language()) for u in runs]
+            with st.spinner(t("Suche die ungünstigste Gleitfläche …")):
+                results = [_slope_run(m, stamp, sit, u, d["min_depth"], i18n.language(), method, layer, given) for u in runs]
         except Refusal as e:
             st.error(str(e))
             ui.show(calc_sheets.slope_sheet(m))
             return
         r = max(results, key=lambda v: v.checks[0].mu)
+        drawing = calc_sheets.slope_sheet(m, r)      # of the governing state
         r = replace(r, checks=[c for v in results for c in v.checks])
-        _outcome(t("Böschung"), r, calc_sheets.slope_sheet(m, r), [(t("Bemessungssituation"), t(SITUATIONS[sit]))] + _slope_inputs(m), units,
+        _outcome(t("Böschung"), r, drawing, [(t("Bemessungssituation"), t(SITUATIONS[sit]))] + _slope_inputs(m), units,
                  source, "slope")
 
 
 def _slope_inputs(m: slope.Model) -> list[tuple[str, str]]:
     out = [(t("Geländelinie (x; z)"), "  ".join(f"({num(x)}; {num(z)})" for x, z in m.surface[:12]))]
+    if m.nails:
+        n = m.nails[0]
+        out.append((t("Bodennägel: Höhe z; Länge [m]"), "  ".join(f"({num(v.z)}; {num(v.length)})" for v in m.nails)))
+        out.append((t("Neigung; Abstand; R_t,d; T_d; Kopf"), f"{num(n.incline, 1)}°; {num(n.spacing)} m; {num(n.tendon, 0)} kN; {num(n.bond, 1)} kN/m; {num(n.plate, 0)} kN"))
     return out + [(t("Auflast"), f"{num(o.p, 1)} kN/m², x = {num(o.x0)} … {num(o.x1)} m") for o in m.loads]
-
-
-# ---------------------------------------------------------------- retaining wall
-
-def wall_page() -> None:
-    d, scope = _store("wall"), "wall"
-    left, right = st.columns([1, 1.1], gap="medium")
-    with left:
-        col = _place(d, scope)
-        if col is None:
-            return
-        c = st.columns(2)
-        with c[0]:
-            kind = ui.choice(d, "kind", t("Wandart"), ["winkel", "gewicht"], "winkel",
-                             {"winkel": t("Winkelstützwand"), "gewicht": t("Schwergewichtswand")}, scope=scope, horizontal=True)
-        with c[1]:
-            sit = ui.choice(d, "sit", t("Bemessungssituation"), list(SITUATIONS), "BS-P", {k: t(v) for k, v in SITUATIONS.items()}, scope=scope)
-        c = st.columns(4)
-        with c[0]:
-            h = ui.field(d, "h", t("Wandhöhe"), 3.0, "m", low=.3, scope=scope, help=t("von der Gründungssohle bis zur Wandkrone"))
-            toe = ui.field(d, "toe", t("Zehe vorn"), .5, "m", scope=scope) if kind == "winkel" else 0.0
-        with c[1]:
-            b = ui.field(d, "b", t("Sohlbreite"), 2.2, "m", low=.2, scope=scope)
-            slab = ui.field(d, "slab", t("Plattendicke"), .35, "m", low=.1, scope=scope) if kind == "winkel" else .35
-        with c[2]:
-            stem = ui.field(d, "stem", t("Wanddicke") if kind == "winkel" else t("Kronenbreite"), .3, "m", low=.1, scope=scope)
-            front = ui.field(d, "front", t("Einbindetiefe vorn"), .8, "m", low=.1, scope=scope)
-        with c[3]:
-            base = ui.field(d, "base", t("Sohle unter GOK der Bohrung"), .8, "m", low=.1, scope=scope,
-                            help=t("Legt fest, in welcher Tiefe des Bohrprofils die Wand gründet"))
-            beta = ui.field(d, "beta", t("Geländeneigung hinten β"), 0.0, "°", high=40.0, scope=scope, digits=1, step=1)
-        st.markdown(f"**{t('Hinterfüllung und Auflast')}**")
-        c = st.columns(5)
-        vals = []
-        for box, (k, name, start, unit) in zip(c, (("bg", "γ", 19.0, "kN/m³"), ("bs", "γ'", 11.0, "kN/m³"), ("bp", "φ'", 32.5, "°"),
-                                                   ("bc", "c'", 0.0, "kN/m²"), ("p", "p", 10.0, "kN/m²"))):
-            with box:
-                vals.append(ui.field(d, k, name, start, unit, scope=scope, digits=1))
-        c = st.columns(3)
-        with c[0]:
-            hw = ui.field(d, "hw", t("Wasser hinten über Sohle"), 0.0, "m", scope=scope, help=t("0 = dauerhaft wirksame Dränage"))
-        with c[1]:
-            hf = ui.field(d, "hf", t("Wasser vorn über Sohle"), 0.0, "m", scope=scope)
-        with c[2]:
-            precast = ui.switch(d, "precast", t("Fertigteil"), False, t("Sohlreibungswinkel 2/3 φ' statt φ' beim Gleiten"), scope)
-    with right:
-        if not _need(h, toe, b, slab, stem, front, base, beta, *vals, hw, hf):
-            return
-        w = wall.Wall(kind, h, b, toe, stem, slab, beta)
-        back = [Soil(t("Hinterfüllung"), 0.0, h, vals[0], vals[1], vals[2], vals[3], colour="#e3cfa3")]
-        shift = base - front  # ground level in front, below the ground level of the borehole
-        layers = [replace(la, top=max(la.top - shift, 0.0), bottom=la.bottom - shift) for la in soils_of(col) if la.bottom - shift > 1e-6]
-        layers[0].top = 0.0  # higher ground in front than at the borehole: the first layer goes up to it
-        gw = None if col.water is None else col.water - shift
-        if gw is not None and gw < front - max(hf, 0) - 1e-6:
-            st.warning(t("Der Bemessungswasserstand liegt {x:.2f} m über der Sohle. Wasser vorn und hinten entsprechend eingeben.", x=front - gw))
-        try:
-            r = wall.design(w, back, layers, front, vals[4], sit, hw, hf, max(gw, front) if gw is not None else None, precast)
-        except Refusal as e:
-            st.error(str(e))
-            return
-        under = next((la.name for la in layers if la.bottom > front + 1e-6), "–")
-        drawing = calc_sheets.wall_sheet(w, front, vals[4], hw, hf, r, (t("Hinterfüllung"), under))
-        inputs = [(t("Wandhöhe; Sohlbreite"), f"{num(h)}; {num(b)} m"), (t("Zehe; Wanddicke; Plattendicke"), f"{num(toe)}; {num(stem)}; {num(slab)} m"),
-                  (t("Einbindetiefe vorn; Sohle unter GOK der Bohrung"), f"{num(front)}; {num(base)} m"),
-                  (t("Hinterfüllung γ; γ'; φ'; c'"), "; ".join(num(v, 1) for v in vals[:4])), (t("Auflast p; β"), f"{num(vals[4], 1)} kN/m²; {num(beta, 1)}°"),
-                  (t("Wasser hinten; vorn über Sohle"), f"{num(hw)}; {num(hf)} m"), (t("Bemessungssituation"), t(SITUATIONS[sit]))]
-        _outcome(t("Winkelstützwand") if kind == "winkel" else t("Schwergewichtswand"), r, drawing, inputs, [u for u, *_ in col.layers],
-                 _base_text(col, d), "wall")
 
 
 # ---------------------------------------------------------------- pile
@@ -516,9 +514,11 @@ def verification_page() -> None:
           "mit ihr steht aus."),
         t("Setzung: DIN 4019, Spannungen nach Steinbrenner, kennzeichnender Punkt, Grenztiefe bei 20 % der Überlagerungsspannung, ohne "
           "Korrekturbeiwert."),
-        t("Böschung: Bishop mit Kreisen, DIN 4084, GEO-3."),
+        t("Böschung: DIN 4084, GEO-3; Kreise nach Bishop, Blockgleiten und vorgegebene Gleitlinien nach Janbu, Bodennägel."),
         t("Erddruck: aktiv nach Coulomb/Müller-Breslau, Mindesterddruck, DIN 4085. Kein Erdwiderstand."),
-        t("Bohrpfahl: Erfahrungswerte der EA-Pfähle, axialer Druck."),
+        t("Bohrpfahl: Erfahrungswerte der EA-Pfähle, axialer Druck; quer belastet mit dem Bettungsmodulverfahren, Bodenreaktion auf den Erdwiderstand begrenzt."),
+        t("Balken auf elastischem Boden: Bettungsmodulverfahren ohne Zug in der Sohle."),
+        t("Gabionen und Unterfangung: Erddruck nach DIN 4085, Sohle wie Flachgründung; Bedingungen der DIN 4123 nach BG BAU C 467 und C 468."),
         t("Teilsicherheitsbeiwerte: DIN 1054:2010-12, Tabellen A 2.1 bis A 2.3. Spätere Änderungen prüfen."),
         t("Mehrere Fundamente: Überlagerung nach Boussinesq/Steinbrenner, starre Einzelfundamente."),
         t("Zeitsetzung: Terzaghi, geschichtet mit finiten Elementen; Dräns nach Barron und Hansbo."),

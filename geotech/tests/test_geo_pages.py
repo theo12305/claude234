@@ -14,10 +14,10 @@ from geo.i18n import num
 APP = str(pathlib.Path(__file__).resolve().parents[1] / "app.py")
 GROUND = {"de": ["Aufschlüsse", "Schichten & Kennwerte", "Schnitte", "3D-Modell", "Labor"],
           "en": ["Explorations", "Layers & parameters", "Sections", "3D model", "Laboratory"]}
-CALC = {"de": [("Gründung", ["Flachgründung", "Mehrere Fundamente", "Zeitsetzung", "Bohrpfahl"]), ("Baugrube", ["Baugrubenwand", "Auftrieb", "Hydraulischer Grundbruch", "Wasserhaltung"]), ("Böschung & Stützwand", ["Böschung", "Stützwand"]),
+CALC = {"de": [("Gründung", ["Flachgründung", "Mehrere Fundamente", "Zeitsetzung", "Bohrpfahl", "Pfahl quer belastet", "Balken auf Boden"]), ("Baugrube", ["Baugrubenwand", "Unterfangung", "Auftrieb", "Hydraulischer Grundbruch", "Wasserhaltung"]), ("Böschung & Stützwand", ["Böschung", "Stützwand"]),
                ("Versickerung", ["Versickerung"]),
                ("Prüfung", ["Prüfung"])],
-        "en": [("Foundation", ["Shallow foundation", "Several footings", "Time settlement", "Bored pile"]), ("Excavation", ["Excavation wall", "Uplift", "Hydraulic heave", "Dewatering"]), ("Slope & retaining wall", ["Slope", "Retaining wall"]),
+        "en": [("Foundation", ["Shallow foundation", "Several footings", "Time settlement", "Bored pile", "Laterally loaded pile", "Beam on ground"]), ("Excavation", ["Excavation wall", "Underpinning", "Uplift", "Hydraulic heave", "Dewatering"]), ("Slope & retaining wall", ["Slope", "Retaining wall"]),
                ("Infiltration", ["Infiltration"]),
                ("Validation", ["Validation"])]}
 
@@ -113,6 +113,18 @@ def test_slope_search():
     at = _go(_open(), next(v for v in _places("de") if v[3] == "Böschung"))
     _button(at, "calculate")
     assert "Geländebruch" in _html(at)
+
+
+@pytest.mark.parametrize("module, store, values", [
+    ("Böschung", "slope", {"method": "block", "nailed": True}), ("Böschung", "slope", {"method": "line"}), ("Stützwand", "wall", {"kind": "gabione", "stepped": "back"}),
+    ("Stützwand", "wall", {"kind": "gewicht", "raised": .5}), ("Pfahl quer belastet", "lateral", {"fixed": "fixed", "ks": "linear", "mg": 50.0}), ("Balken auf Boden", "beam", {"mode": "own"})])
+def test_every_variant(module, store, values):
+    at = _open()
+    at.session_state["project"].calc[store] = values
+    _go(at, next(v for v in _places("de") if v[3] == module))
+    if module == "Böschung":
+        _button(at, "calculate")
+    assert "class='answer'" in _html(at) and not at.error
 
 
 @pytest.mark.parametrize("lang", ["de", "en"])

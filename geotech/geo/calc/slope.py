@@ -24,6 +24,18 @@ class Surcharge:
 
 
 @dataclass
+class Nail:
+    """One row of soil nails; design values per nail."""
+    z: float              # height of the head on the slope surface [m]
+    length: float
+    incline: float        # downwards into the ground [°]
+    spacing: float        # along the slope [m]
+    tendon: float         # tensile resistance [kN]
+    bond: float           # pull-out resistance [kN/m]
+    plate: float = 0.0    # resistance of the head [kN]
+
+
+@dataclass
 class Model:
     """``surface`` and every layer base are polylines [(x, z)] over the same range of x; the last base is the
     explored depth. ``water`` is a polyline or None."""
@@ -31,6 +43,7 @@ class Model:
     layers: list[tuple[Soil, list[tuple[float, float]]]]
     water: list[tuple[float, float]] | None = None
     loads: list[Surcharge] = field(default_factory=list)
+    nails: list[Nail] = field(default_factory=list)
 
     def __post_init__(self):
         x = [p[0] for p in self.surface]
@@ -47,6 +60,21 @@ class Model:
         self.bases = [line(b) for _, b in self.layers]
         self.wl = line(self.water) if self.water else None
         self.strips = [((-o.x1, -o.x0) if self.flip else (o.x0, o.x1), o.p, o.permanent) for o in self.loads]
+        self.place_nails()
+
+    def place_nails(self) -> None:
+        """Heads on the surface; to be called again after a change of the nails."""
+        self.bars = []        # head x, z, tail x, z, unit vector into the ground, resistances per m of slope
+        for n in self.nails:
+            if min(n.length, n.spacing, n.tendon, n.bond) <= 0 or not -10 <= n.incline <= 60:
+                raise Refusal(t("Nägel: Länge, Abstand, Tragfähigkeit und Neigung prüfen."))
+            steep = np.flatnonzero((np.minimum(self.gz[:-1], self.gz[1:]) <= n.z) & (n.z <= np.maximum(self.gz[:-1], self.gz[1:])) & (np.diff(self.gz) != 0))
+            if not len(steep):
+                raise Refusal(t("Der Nagelkopf in Höhe {z:.2f} m liegt nicht auf der Böschung.", z=n.z))
+            i = int(steep[0])
+            x = float(np.interp(n.z, *zip(*sorted(zip(self.gz[i:i + 2], self.gx[i:i + 2])))))
+            e = math.radians(n.incline)
+            self.bars.append((x, n.z, x + n.length * math.cos(e), n.z - n.length * math.sin(e), math.cos(e), math.sin(e), n.length, n.tendon / n.spacing, n.bond / n.spacing, n.plate / n.spacing))
 
 
 @dataclass
@@ -73,24 +101,15 @@ def _strength(m: Model, undrained: bool, gm: float) -> tuple[np.ndarray, np.ndar
     return tuple(np.array(v, float) for v in (tan, coh, moist, wet))
 
 
-def utilisation(m: Model, c: Circle, strength, gq: float, n: int = 40) -> float | None:
-    """mu = E/R of a circle after Bishop; None when the circle is not a valid slip surface."""
+def _columns(m: Model, edges, zb, strength):
+    """Weight [kN/m], tan phi, cohesion at the base and water level of each slice; None outside the explored ground."""
     tan, coh, moist, wet = strength
-    edges = np.linspace(c.x1, c.x2, n + 1)
-    x, width = (edges[:-1] + edges[1:]) / 2, (c.x2 - c.x1) / n
-    s = (x - c.x) / c.r
-    if np.abs(s).max() >= 1:
-        return None
-    zb = c.z - c.r * np.sqrt(1 - s * s)
-    # inclination of the slip surface from the chord of the slice: its length is right also where the arc is steep
-    ze = c.z - np.sqrt(np.maximum(c.r ** 2 - (edges - c.x) ** 2, 0.0))
-    cos = width / np.hypot(width, np.diff(ze))
-    sin = np.diff(ze) / np.hypot(width, np.diff(ze))
+    x = (edges[:-1] + edges[1:]) / 2
+    n = len(x)
     top = np.interp(x, m.gx, m.gz)
     if (zb > top + 1e-6).any():
         return None
-    water = np.interp(x, *m.wl) if m.wl else np.full(n, -1e9)
-    water = np.minimum(water, top)
+    water = np.minimum(np.interp(x, *m.wl), top) if m.wl else np.full(n, -1e9)
     weight, upper = np.zeros(n), top.copy()
     phi_t, co = np.full(n, np.nan), np.full(n, np.nan)
     for k, (bx, bz) in enumerate(m.bases):
@@ -104,19 +123,64 @@ def utilisation(m: Model, c: Circle, strength, gq: float, n: int = 40) -> float 
         upper = low
     if np.isnan(phi_t).any():
         return None  # below the explored depth
-    weight *= width
-    fixed, variable = np.zeros(n), np.zeros(n)
+    return weight * np.diff(edges), phi_t, co, water
+
+
+def _surcharge(m: Model, edges, pushes, gq: float):
+    """Permanent and variable vertical load of each slice; variable loads only where they push (``pushes``)."""
+    fixed, variable = np.zeros(len(edges) - 1), np.zeros(len(edges) - 1)
     for (x0, x1), p, permanent in m.strips:
         part = np.clip(np.minimum(edges[1:], x1) - np.maximum(edges[:-1], x0), 0.0, None) * p
         if permanent:
             fixed += part
         else:
-            variable += np.where(s > 0, part * gq, 0.0)
+            variable += np.where(pushes, part * gq, 0.0)
+    return fixed, variable
+
+
+def nail_forces(m: Model, edges, line):
+    """Force of every nail that crosses the slip line (heights ``line`` at the ``edges``): index of the slice, force per metre, cos, sin."""
+    out = []
+    for hx, hz, tx, tz, c, s, length, tendon, bond, plate in m.bars:
+        gap = line - (hz - (edges - hx) * s / c)            # slip line above the nail's axis: positive
+        cross = np.flatnonzero(gap[:-1] * gap[1:] <= 0)
+        for i in cross:
+            share = 0.0 if gap[i] == gap[i + 1] else gap[i] / (gap[i] - gap[i + 1])
+            x = edges[i] + share * (edges[i + 1] - edges[i])
+            front = (x - hx) / c
+            if 0 <= front <= length:
+                force = min(tendon, bond * (length - front), plate + bond * front)
+                out.append((int(i), force, c, s))
+                break
+    return out
+
+
+def utilisation(m: Model, c: Circle, strength, gq: float, n: int = 40) -> float | None:
+    """mu = E/R of a circle after Bishop; None when the circle is not a valid slip surface."""
+    edges = np.linspace(c.x1, c.x2, n + 1)
+    x, width = (edges[:-1] + edges[1:]) / 2, (c.x2 - c.x1) / n
+    s = (x - c.x) / c.r
+    if np.abs(s).max() >= 1:
+        return None
+    zb = c.z - c.r * np.sqrt(1 - s * s)
+    # inclination of the slip surface from the chord of the slice: its length is right also where the arc is steep
+    ze = c.z - np.sqrt(np.maximum(c.r ** 2 - (edges - c.x) ** 2, 0.0))
+    cos = width / np.hypot(width, np.diff(ze))
+    sin = np.diff(ze) / np.hypot(width, np.diff(ze))
+    got = _columns(m, edges, zb, strength)
+    if got is None:
+        return None
+    weight, phi_t, co, water = got
+    fixed, variable = _surcharge(m, edges, s > 0, gq)
     u = np.maximum(water - zb, 0.0) * WATER * width
+    held, pressed = 0.0, np.zeros(n)
+    for i, force, cn, sn in nail_forces(m, edges, ze) if m.bars else ():
+        held += force * (cos[i] * cn - sin[i] * sn)         # share along the slip surface
+        pressed[i] += force * sn
     worst = None
     for extra in ((variable, np.zeros(n)) if variable.any() else (variable,)):  # variable loads only when unfavourable
         v = weight + fixed + extra
-        drive = float((v * s).sum())
+        drive = float((v * s).sum()) - held
         if drive <= 1e-9:
             continue
         mu = 1.0
@@ -125,7 +189,7 @@ def utilisation(m: Model, c: Circle, strength, gq: float, n: int = 40) -> float 
             # a small m_alpha at the toe gives absurd forces; at a steep crest it is only the length of the arc
             if m_alpha[s < 0].min(initial=1.0) < .2 or m_alpha.min() < 1e-3:
                 return None
-            new = drive / float(((np.maximum(v - u, 0.0) * phi_t + co * width) / m_alpha).sum() or 1e-9)
+            new = drive / float(((np.maximum(v + pressed - u, 0.0) * phi_t + co * width) / m_alpha).sum() or 1e-9)
             if abs(new - mu) < 1e-6 * max(new, 1.0):
                 mu = new
                 break
@@ -258,7 +322,9 @@ def design(m: Model, situation: str = "BS-P", undrained: bool = False, min_depth
                f"φ_d = {num(phi_d, 2)}°, c_d = {num(k[1] / f['m'], 2)} kN/m²")
     tr.add(t("Gleitkreis"), t("Mittelpunkt x; z; Radius"), f"{num(sign * c.x)}; {num(c.z)}; {num(c.r)}", "m")
     rows = _slices(m, c, strength, f["q3"], fine)
-    tr.add("E_M / r", "Σ (G + P) · sin ϑ", rows[0], "kN/m", 1)
+    if m.bars:
+        tr.add(t("Nägel"), t("haltender Anteil Σ N · cos (ϑ + ε)"), held(m, c), "kN/m", 1)
+    tr.add("E_M / r", "Σ (G + P) · sin ϑ" + (" − Σ N · cos (ϑ + ε)" if m.bars else ""), rows[0], "kN/m", 1)
     tr.add("R_M / r", "Σ [(G + P − u·b) · tan φ_d + c_d·b] / (cos ϑ + μ · tan φ_d · sin ϑ)", rows[1], "kN/m", 1)
     tr.add("μ", "E_M / R_M", fine, "", 3)
     tr.add(t("Lamellen"), t("Unterschied zwischen 60 und 240 Lamellen"), abs(mu / fine - 1) * 100, "%", 2)
@@ -268,28 +334,28 @@ def design(m: Model, situation: str = "BS-P", undrained: bool = False, min_depth
     return Result([Check(t("Geländebruch"), fine, kind)], tr, notes, (sign * c.x, c.z, c.r, *ends), f_char)
 
 
+def height(m: Model, x: float) -> float:
+    """Ground level at x in the coordinates of the input."""
+    return float(np.interp(-x if m.flip else x, m.gx, m.gz))
+
+
+def held(m: Model, c: Circle) -> float:
+    """Share of the nail forces along the circle."""
+    edges = np.linspace(c.x1, c.x2, 241)
+    ze = c.z - np.sqrt(np.maximum(c.r ** 2 - (edges - c.x) ** 2, 0.0))
+    out = 0.0
+    for i, force, cn, sn in nail_forces(m, edges, ze):
+        a = math.atan2(ze[i + 1] - ze[i], edges[i + 1] - edges[i])
+        out += force * (math.cos(a) * cn - math.sin(a) * sn)
+    return out
+
+
 def _slices(m, c, strength, gq, mu) -> tuple[float, float]:
     """Driving and resisting sums for the written-out result."""
     n = 240
-    x = np.linspace(c.x1, c.x2, n + 1)
-    x = (x[:-1] + x[1:]) / 2
-    s = (x - c.x) / c.r
-    zb = c.z - c.r * np.sqrt(1 - s * s)
-    top = np.interp(x, m.gx, m.gz)
-    water = np.minimum(np.interp(x, *m.wl), top) if m.wl else np.full(n, -1e9)
-    w, upper = np.zeros(n), top.copy()
-    for k, (bx, bz) in enumerate(m.bases):
-        low = np.minimum(np.interp(x, bx, bz), upper)
-        a = np.maximum(low, zb)
-        thick = np.maximum(upper - a, 0)
-        sub = np.clip(np.minimum(upper, water) - a, 0, thick)
-        w += (thick - sub) * strength[2][k] + sub * strength[3][k]
-        upper = low
-    width = (c.x2 - c.x1) / n
-    e = np.linspace(c.x1, c.x2, n + 1)
-    p = np.zeros(n)
-    for (x0, x1), q, permanent in m.strips:
-        part = np.clip(np.minimum(e[1:], x1) - np.maximum(e[:-1], x0), 0, None) * q
-        p += part if permanent else np.where(s > 0, part * gq, 0)
-    drive = float(((w * width + p) * s).sum())
+    edges = np.linspace(c.x1, c.x2, n + 1)
+    s = ((edges[:-1] + edges[1:]) / 2 - c.x) / c.r
+    weight = _columns(m, edges, c.z - c.r * np.sqrt(1 - s * s), strength)[0]
+    fixed, variable = _surcharge(m, edges, s > 0, gq)
+    drive = float(((weight + fixed + variable) * s).sum()) - held(m, c)
     return drive, drive / mu

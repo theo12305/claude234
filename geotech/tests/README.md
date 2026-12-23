@@ -8,6 +8,7 @@
 | `test_geo_trials.py`, `test_geo_water.py` | laboratory trials; heave, dewatering, infiltration |
 | `test_geo_settle.py` | several footings, consolidation, drains |
 | `test_geo_pitwall.py` | excavation wall: published walls, balances, water, deep plane |
+| `test_geo_bending.py` | lateral pile, beam, slip lines, nails, gabions, underpinning |
 | `test_geo_ground.py` | 60 random sites: no crossing layers, exact at boreholes, section = column = model |
 | `test_geo_data.py` | soil descriptions, import, laboratory, project file, drawings, architecture |
 | `test_geo_i18n.py` | missing or unused English texts |

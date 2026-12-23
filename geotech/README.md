@@ -30,10 +30,12 @@ shallow foundations, slopes, retaining walls and bored piles with them. German a
 | Bearing capacity | DIN 4017:2006-03, averaging in the failure body | the edition of 2026-02 is not compared |
 | Settlement | DIN 4019, Steinbrenner, limit depth at 20 % | single and several footings |
 | Settlement over time | Terzaghi, layered with finite elements; drains after Barron and Hansbo | no creep |
-| Slope | Bishop, DIN 4084, GEO-3 | circles only |
-| Earth pressure | Coulomb/Müller-Breslau, DIN 4085 | active only |
+| Slope | DIN 4084, GEO-3: circles after Bishop, block sliding and given lines after Janbu, soil nails | no wedge method for nailed walls |
+| Retaining and gabion wall, underpinning | Coulomb/Müller-Breslau, DIN 4085, optional share at rest; conditions of DIN 4123 as given by BG BAU C 467/C 468 | no published example compared; DIN 4123 not at hand |
 | Excavation wall | EAB (load figures, Blum), DIN 4085 curved passive pressure, Weißenbach, Kranz | one row of anchors at most, final state |
 | Bored pile | empirical values of the EA-Pfähle | single pile, axial compression |
+| Laterally loaded pile | subgrade reaction, reaction limited to the passive pressure, DIN 1054 | single pile |
+| Beam on ground | subgrade reaction without tension, Hetényi as check | moments characteristic |
 | Uplift | DIN 1054, limit state UPL, factors after amendment A2 as printed in Möller | wall friction optional |
 | Hydraulic heave | plane seepage by finite volumes, Terzaghi's body, DIN 1054/A2 | no published worked example found |
 | Dewatering | Dupuit/Thiem, Sichardt, Weyrauch, Forchheimer | steady state, checked against public design reports |

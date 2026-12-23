@@ -12,6 +12,9 @@ from geo.i18n import num, t
 RED, CONC = "#c2410c", "#cfd4da"
 
 
+WALLS = {"winkel": "Winkelstützwand", "gewicht": "Schwergewichtswand", "gabione": "Gabionenwand", "unterfangung": "Unterfangung"}
+
+
 def _arrow(s: Scene, x0, y0, x1, y1, colour=RED, width=.45) -> None:
     s.line(x0, y0, x1, y1, width, colour)
     a = math.atan2(y1 - y0, x1 - x0)
@@ -103,14 +106,18 @@ def footing_sheet(layers: list[Soil], water: float | None, a: float | None, b: f
     return s
 
 
-def slope_sheet(m: slope.Model, r: slope.Result | None = None) -> Scene:
+def slope_sheet(m: slope.Model, r=None, line=None) -> Scene:
+    """``r``: result with a slip circle or a slip line. ``line``: given slip line before the calculation."""
     xs, zs = [p[0] for p in m.surface], [p[1] for p in m.surface]
     low = min(z for _, base in m.layers for _, z in base)
-    if r:
+    line = getattr(r, "line", None) or line
+    if r and not line:
         xc, zc, rad, x1, x2 = r.circle
         low_show = max(low, min(zc - rad - .15 * (max(zs) - min(zs)), min(zs)))
     else:
         low_show = max(low, min(zs) - max(1.5 * (max(zs) - min(zs)), .15 * (xs[-1] - xs[0])))
+    if line:
+        low_show = max(low, min(low_show, min(z for _, z in line) - .5))
     k = min(170 / (xs[-1] - xs[0]), 92 / (max(zs) - low_show))
     left = (190 - (xs[-1] - xs[0]) * k) / 2
     height = 26 + (max(zs) - low_show) * k + 8 + 6.4 * math.ceil(len(m.layers) / 2)
@@ -145,12 +152,19 @@ def slope_sheet(m: slope.Model, r: slope.Result | None = None) -> Scene:
                 _arrow(s, px, py - 6, px, py - .3, width=.25)
         px, py = pt((o.x0 + o.x1) / 2, at(m.surface, (o.x0 + o.x1) / 2))
         s.text(px, py - 7.2, f"{num(o.p, 1)} kN/m² ({'g' if o.permanent else 'q'})", 2, anchor="middle", colour=RED)
-    if r:
+    way = -1 if m.flip else 1
+    for hx, hz, tx, tz, *_ in m.bars:
+        s.line(*pt(way * hx, hz), *pt(way * tx, tz), .55, INK)
+        s.circle(*pt(way * hx, hz), .8, fill=INK, colour=None)
+    if line:
+        s.poly([pt(x, z) for x, z in line], closed=False, width=.55, colour=RED)
+    if r and not line:
         a0, a1 = (math.asin(max(-1, min(1, (v - xc) / rad))) for v in (x1, x2))
         s.poly([pt(xc + rad * math.sin(a0 + (a1 - a0) * i / 60), zc - rad * math.cos(a0 + (a1 - a0) * i / 60)) for i in range(61)],
                closed=False, width=.55, colour=RED)
+    if r:
         s.text(182, 6, f"μ = {num(r.checks[0].mu, 3)}", 3.4, bold=True, anchor="end", colour=RED)
-    s.text(8, 6, t("Böschung, maßgebender Gleitkreis") if r else t("Böschung"), 2.8, bold=True)
+    s.text(8, 6, t("Böschung, Gleitlinie") if line else t("Böschung, maßgebender Gleitkreis") if r else t("Böschung"), 2.8, bold=True)
     y = 24 + (max(zs) - low_show) * k + 6
     for i, (la, _) in enumerate(m.layers):
         lx, ly = 8 + (i % 2) * 90, y + (i // 2) * 6.4
@@ -165,7 +179,7 @@ def wall_sheet(w: wall.Wall, front: float, p: float, water_back: float, water_fr
     s = Scene(190, 125)
     behind = max(w.height * .9, 2.0)
     rise = math.tan(math.radians(w.beta)) * (w.heel + behind)
-    k = min(88 / (w.height + rise + .8), 105 / (w.width + behind + 1.4))
+    k = min((70 if w.kind == "unterfangung" else 88) / (w.height + rise + .8), 105 / (w.width + behind + 1.4))
     left, foot = 14 + 1.4 * k, 112 - .8 * k
 
     def pt(x, y):  # x from the front edge, y down from the top of the wall
@@ -178,7 +192,18 @@ def wall_sheet(w: wall.Wall, front: float, p: float, water_back: float, water_fr
             pt(end, w.height + .8), pt(-1.4, w.height + .8)], fill="#e9dcc6", colour=None)
     s.poly([pt(x, y) for x, y in w.outline()], fill=CONC, width=.45)
     s.poly([pt(back_x, 0), pt(end, -(end - back_x) * slope_)], closed=False, width=.5)
-    s.poly([pt(-1.4, w.height - front), pt(w.toe if w.kind == "winkel" else max(0.0, (w.width - w.stem) * front / w.height), w.height - front)],
+    out = w.outline()
+    face = min(x0 + (x1 - x0) * (w.height - front - y0) / (y1 - y0) for (x0, y0), (x1, y1) in zip(out, out[1:] + out[:1])
+               if min(y0, y1) <= w.height - front <= max(y0, y1) and y0 != y1) if w.kind != "winkel" else w.toe
+    for i, wide in enumerate(w.courses[:-1]):
+        x0, y = (w.width - w.courses[i + 1], (i + 1) * w.course) if w.stepped == "front" else (0.0, (i + 1) * w.course)
+        s.line(*pt(x0, y), *pt(x0 + w.courses[i + 1], y), .25)
+    if w.kind == "unterfangung":      # the old foundation and wall
+        s.rect(pt(0, 0)[0], pt(0, 0)[1] - 6, w.width * k, 6, fill="#e2e8f0", width=.3)
+        s.rect(pt(w.width * .25, 0)[0], pt(0, 0)[1] - 13, w.width * .5 * k, 7, fill="#e2e8f0", width=.3)
+        _arrow(s, pt(w.top[2], 0)[0], pt(0, 0)[1] - 22, pt(w.top[2], 0)[0], pt(0, 0)[1] - 13.4)
+        s.text(pt(w.top[2], 0)[0] + 1.6, pt(0, 0)[1] - 18, f"V = {num(w.top[0], 0)} + {num(w.top[1], 0)} kN/m", 2.1, colour=RED)
+    s.poly([pt(-1.4, w.height - front), pt(face, w.height - front)],
            closed=False, width=.5)
     if water_back > 0:
         s.line(*pt(back_x, w.height - water_back), *pt(end, w.height - water_back), .3, BLUE, dash=(3, 1))
@@ -207,7 +232,7 @@ def wall_sheet(w: wall.Wall, front: float, p: float, water_back: float, water_fr
         s.text(x + (last[4] + last[6]) * f + 1.4, pt(0, w.height)[1] - .6, f"{num(last[4] + last[6], 1)} kN/m²", 2, colour=RED)
         s.line(x, pt(0, -w.heel * slope_)[1], x, pt(0, w.height)[1], .2, RED, dash=(1.5, .8))
     _dim(s, *(pt(v, 0)[0] for v in (0, w.width)), foot + 4.6, f"b = {num(w.width)} m")
-    s.text(8, 6, f"{t('Winkelstützwand') if w.kind == 'winkel' else t('Schwergewichtswand')}  h = {num(w.height)} m, "
+    s.text(8, 6, f"{t(WALLS[w.kind])}  h = {num(w.height)} m, "
                  f"b = {num(w.width)} m", 2.8, bold=True)
     x = 134
     s.text(x, 26, t("hinter der Wand"), 2, colour=GREY), s.text(x, 29.6, names[0], 2.3, bold=True)

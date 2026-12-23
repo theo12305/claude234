@@ -24,11 +24,12 @@ FACTORS = {
 
 # how far a calculation is compared with published numbers; shown on the page and in the PDF
 CONTROL = {
-    "footing": "DIN 4017 Beiblatt 1", "slope": "ACADS 1(a), Taylor 1937", "wall": "", "pile": "", "uplift": "", "heave": "",
+    "footing": "DIN 4017 Beiblatt 1", "slope": "ACADS 1(a) und 3(a), Taylor 1937", "wall": "", "pile": "", "uplift": "", "heave": "",
     "dewatering": "Regierung von Schwaben, Wasserhaltungen AUGUSTA; UVP-Verbund, Kap. 11.5 Anlage 5",
     "group": "NJIT CE 443, Settlement Example 1", "time": "King Saud University CE 481; CEDD Port Works Design Manual 3, D.2",
     "infiltration": "Stadt Frankenthal; LBM Rheinland-Pfalz, L 369; Stadt Templin, Konzept Herzfelde",
     "pitwall": "Walz, EAB-Seminar TU München 2006; HTW Dresden, Übungen Trägerbohlwand und Tiefe Gleitfuge",
+    "lateral": "Rocscience, RSPile Verification; gemsoftware.ai, Example 2", "beam": "", "underpin": "",
     "proctor": "HTW Dresden, Proctorversuch Auelehm",
 }
 
