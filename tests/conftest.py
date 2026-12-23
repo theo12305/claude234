@@ -1,5 +1,10 @@
-"""Marks the slowest tests (whole-page runs and hourly sizing) so ``pytest -m "not slow"`` gives a quick check."""
+"""Marks the slowest tests (whole-page runs and hourly sizing) so ``pytest -m "not slow"`` gives a quick check.
+The warm-up after a restart (ghe_web/page/warmup.py) is switched off for the page tests."""
+import os
+
 import pytest
+
+os.environ["GHE_WARM_UP"] = "0"
 
 SLOW = {"test_app_views.py", "test_hourly.py"}
 SLOW_TESTS = {"test_sensitivity", "test_excel_workbook", "test_curve_changes_the_design", "test_zip_bundle",

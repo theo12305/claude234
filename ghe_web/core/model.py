@@ -261,11 +261,19 @@ def resolve_count(inputs: dict[str, SectionInput]) -> dict[str, SectionInput]:
     if quick["load"].values.get("hourly_sizing"):
         quick["load"].values["hourly_sizing"] = False
 
-    def fits(i: int, base) -> bool:
+    def sized_fits(i: int, base) -> bool:
         try:
             return size(_with_field(base, candidates[i])).borehole_length <= h_max
         except Exception:  # e.g. GHEtool finds no length: too few boreholes
             return False
+
+    def fits(i: int, base) -> bool:
+        """Whether the field's required length stays within the maximum: its temperatures at the maximum length
+        are within the limits (one temperature calculation instead of a whole sizing, about ten times faster)."""
+        try:
+            return fits_at_length(_with_field(base, candidates[i]), h_max)
+        except Exception:
+            return sized_fits(i, base)
 
     # galloping search from the field entered: more boreholes until one fits, then halve the gap. Large fields take
     # long to calculate, so the field grows step by step instead of trying the largest one first.
@@ -299,10 +307,36 @@ def resolve_count(inputs: dict[str, SectionInput]) -> dict[str, SectionInput]:
             hi = mid
         else:
             lo = mid + 1
-    while hi < len(candidates) - 1 and inputs["load"].values.get("hourly_sizing") \
-            and not fits(hi, inputs):
-        hi += 1  # the hourly sizing can need a little more than the monthly one
+    # confirmed with a real sizing (and the sizing chosen, e.g. hourly, which can need a little more than the
+    # monthly one); the quick test and GHEtool's sizing can differ at the border by its interpolation tolerance
+    while hi < len(candidates) - 1 and not sized_fits(hi, inputs):
+        hi += 1
     return _with_field(inputs, candidates[hi])
+
+
+def fits_at_length(inputs: dict[str, SectionInput], length: float) -> bool:
+    """Whether the borefield with boreholes of ``length`` keeps the fluid within the temperature limits: one
+    temperature calculation (monthly, with peaks) instead of a whole sizing."""
+    with gfunctions.LOCK:
+        borefield = build_borefield(inputs)
+        gfunctions.reuse(borefield)
+        borefield.calculate_temperatures(length)
+        gfunctions.keep(borefield)
+    return _temperatures_within_limits(borefield, inputs)
+
+
+def _temperatures_within_limits(borefield: Borefield, inputs: dict[str, SectionInput]) -> bool:
+    """The limits of the last temperature calculation, compared like GHEtool's sizing: the average fluid, or the
+    inlet or outlet temperature when the sizing is set up for those (``size_based_on``)."""
+    r = borefield.results
+    based_on = getattr(borefield._calculation_setup, "size_based_on", "average")
+    if based_on in ("inlet", "outlet"):
+        coldest = np.asarray(getattr(r, f"peak_extraction_{based_on}"))
+        warmest = np.asarray(getattr(r, f"peak_injection_{based_on}"))
+    else:
+        coldest, warmest = np.asarray(r.peak_extraction), np.asarray(r.peak_injection)
+    tol = 1e-6
+    return bool(np.min(coldest) >= borefield.Tf_min - tol and np.max(warmest) <= borefield.Tf_max + tol)
 
 
 def _entered_count(inputs: dict[str, SectionInput]) -> int:
