@@ -4,10 +4,11 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from geo import lab, soils, tables
+from geo import cpt, lab, soils, tables
 from geo.draw import sheets
 from geo.i18n import num, t
 from geo.model import (HOLE_KINDS, PROBES, SAMPLE_KINDS, WATER_KINDS, WATER_STATUS, Hole, Layer, Sample, Water, check, new_id)
+from geo.page import cpt as cpt_page
 from geo.page import ui
 
 
@@ -161,9 +162,42 @@ def _samples(h: Hole) -> None:
                         _clean(r["kind"]) or "g", _clean(r["name"])) for r in out.to_dict("records") if _num(r["top"]) is not None]
 
 
+def _cpt(h: Hole) -> None:
+    """Readings of a cone penetration test: table with qc, fs, u2 and the import of GEF, CSV and Excel files."""
+    name = f"probe.{h.id}"
+    more = {round(r[0], 4): r[1:] for r in h.friction}
+
+    def base():
+        rows = [[z, q, *more.get(round(z, 4), [None, None])] for z, q in h.probe]
+        return pd.DataFrame(rows, columns=["depth", "value", "fs", "u2"], dtype=float)
+    number = st.column_config.NumberColumn
+    out = ui.table(name, base, num_rows="dynamic", height=320, column_config={
+        "depth": number(t("Tiefe [m]"), format="%.2f", required=True), "value": number("qc [MN/m²]", format="%.2f", required=True, min_value=0.0),
+        "fs": number("fs [kN/m²]", format="%.1f"), "u2": number("u2 [kN/m²]", format="%.1f")})
+    rows = sorted(([_num(r[k]) for k in ("depth", "value", "fs", "u2")] for r in out.to_dict("records") if _num(r["depth"]) is not None and _num(r["value"]) is not None), key=lambda r: r[0])
+    h.probe = [r[:2] for r in rows]
+    h.friction = [[r[0], *r[2:]] for r in rows if r[2] is not None or r[3] is not None]
+    with st.popover(t("Messdatei einlesen"), icon=":material/upload_file:", key=f"{ui.key(name)}.pop"):
+        st.caption(t("GEF-Datei oder Tabelle (CSV, Excel) mit den Spalten Tiefe, qc, fs, u2. Ohne Einheit im Spaltenkopf gilt: qc in MN/m², fs und u2 in kN/m²."))
+        up = st.file_uploader(t("Messdatei"), ["gef", "csv", "txt", "xlsx"], key=f"{ui.key(name)}.file")
+        if up:
+            try:
+                found, notes = cpt.read(up.name, up.getvalue())
+            except ValueError as e:
+                st.error(str(e))
+                return
+            for n in notes:
+                st.warning(n)
+            if st.button(t("{n} Werte übernehmen", n=len(found)), key=f"{ui.key(name)}.take", type="primary"):
+                h.probe = [r[:2] for r in found]
+                h.friction = [[r[0], *r[2:]] for r in found if r[2] is not None or r[3] is not None]
+                ui.bump(name)
+                st.rerun()
+
+
 def _probe(h: Hole) -> None:
     name = f"probe.{h.id}"
-    label = "qc [MN/m²]" if h.kind == "CPT" else t("Schläge N10")
+    label = t("Schläge N10")
 
     def base():
         return pd.DataFrame({"depth": pd.Series([v[0] for v in h.probe], dtype=float),
@@ -242,7 +276,9 @@ def page() -> None:
             ui.field(d, "y", t("Hochwert"), None, "m", low=None, scope=h.id, step=1)
         with c[2]:
             ui.field(d, "z", t("Ansatzhöhe"), None, "m NHN", low=None, scope=h.id, help=t("Geländehöhe am Ansatzpunkt"))
-        if h.is_probe:
+        if h.kind == "CPT":
+            _cpt(h)
+        elif h.is_probe:
             _probe(h)
         else:
             tabs = {"l": t("Schichten"), "w": t("Grundwasser"), "p": t("Proben")}
@@ -271,7 +307,9 @@ def page() -> None:
             ui.show(sheets.profile(p, h, scale, sheet=False, soundings=beside))
             ui.downloads(s, ui.filename(h.name), f"{ui.gen()}.{h.id}")
         else:
-            st.info(t("Trage links die erste Schicht ein: Unterkante und Beschreibung. Das Profil entsteht dabei."))
+            st.info(t("Trage links die Messwerte ein oder lies eine Datei ein.") if h.is_probe else t("Trage links die erste Schicht ein: Unterkante und Beschreibung. Das Profil entsteht dabei."))
+        if h.kind == "CPT" and h.friction:
+            cpt_page.evaluation(h)
         with st.expander(t("Lageplan")):
             ui.show(sheets.site_plan(p))
         with st.expander(t("Zeichenerklärung")):

@@ -1,8 +1,10 @@
 """The example project: invented data of a small site, to see every part of the app at work."""
 from __future__ import annotations
 
+import math
+
 from geo import ground
-from geo.model import Hole, LabTest, Layer, Project, Sample, Section, Trial, Water
+from geo.model import Hole, LabTest, Layer, Project, Sample, Section, Series, Trial, Water
 
 
 def project() -> Project:
@@ -45,11 +47,37 @@ def project() -> Project:
             u.kf, u.source = 2e-5, u.source + " / kf: Annahme"
     p.sections = [Section("q1", "A–A'", ["h1", "h5", "h3"], 5), Section("q2", "B–B'", ["h1", "h2"], 5)]
     p.lab = [LabTest("l1", "P1", "h1", 2.2, [[.002, 2], [.0063, 4], [.02, 6], [.063, 11], [.125, 48], [.25, 93], [.5, 99], [1, 100]], None, 21, 18.5),
-             LabTest("l2", "SP1", "h1", 5.2, [], 19, 31, 16)]
+             LabTest("l2", "SP1", "h1", 5.2, [], 19, 31, 16),
+             LabTest("l3", "Filterkies 0/8", "", None, [[.063, 1], [.125, 3], [.25, 10], [.5, 25], [1, 42], [2, 61], [4, 80], [8, 98], [16, 100]])]
     p.calc["infiltration"] = {"place": "h5", "au": 200.0, "area": 40.0, "f_place": .8, "method": "small", "rain": [[10.0, 220.0], [30.0, 115.0], [60.0, 72.0], [120.0, 43.0], [240.0, 25.0], [360.0, 18.5], [720.0, 11.0], [1440.0, 6.3]]}  # no real place
     p.trials = [Trial("v1", "SP1 Scherversuch", "shear", "h1", 5.2, {"rows": [[50.0, 34.0, 29.0], [100.0, 60.0, 53.0], [200.0, 111.0, 98.0]]}),
                 Trial("v2", "SP1 Kompression", "oedometer", "h1", 5.2, {"rows": [[0.0, 0.0], [25.0, .16], [50.0, .29], [100.0, .50], [200.0, .79], [400.0, 1.16],
                                                                                   [100.0, 1.08]], "h0": 20.0, "s0": 50.0, "s1": 150.0}),
                 Trial("v3", "P1 Proctor", "proctor", "h1", 2.2, {"rows": [[6.1, 1.71, None], [8.0, 1.77, None], [10.2, 1.83, None], [12.1, 1.81, None], [14.3, 1.74, None]],
-                                                                 "rho_s": 2.65})]
+                                                                 "rho_s": 2.65}),
+                Trial("v4", "Planum Achse 2", "plate", "h1", .5, {"dia": 300.0, "need_ev2": 45.0, "ratio": 2.6, "rows": [
+                    [.01, 0.0], [.08, .75], [.16, 1.62], [.24, 2.41], [.32, 3.18], [.42, 4.09], [.5, 4.83], [.25, 4.55], [.12, 4.16], [.01, 3.12],
+                    [.08, 3.55], [.16, 3.98], [.24, 4.31], [.32, 4.6], [.42, 4.92]]}),
+                Trial("v5", "GWM 1 Slugtest", "slug", "h5", 4.2, {"rc": 25.0, "rw": 60.0, "length": 2.0, "rows": [
+                    [0.0, .62], [5.0, .47], [10.0, .36], [15.0, .27], [20.0, .205], [30.0, .119], [40.0, .068], [50.0, .04]]})]
+    p.holes.append(_sounding(d))
+    p.calc["cpt.h7"] = {"gw": 3.1}
+    p.series = [Series("m1", "GWM 1", "water", "h5", [["2025-10-15", 3.62], ["2025-11-14", 3.48], ["2025-12-16", 3.21], ["2026-01-15", 2.94], ["2026-02-13", 2.71], ["2026-03-16", 2.58],
+                                                      ["2026-04-15", 2.66], ["2026-05-15", 2.89], ["2026-06-16", 3.07], ["2026-07-15", 3.28], ["2026-08-14", 3.45], ["2026-09-15", 3.57]], 2.6, 2.3),
+                Series("m2", "Setzungspegel S1", "settlement", "", [["2026-04-01", 0.0], ["2026-04-08", 4.1], ["2026-04-15", 7.2], ["2026-04-29", 11.9], ["2026-05-13", 15.2], ["2026-06-10", 19.8],
+                                                                    ["2026-07-08", 22.7], ["2026-08-05", 24.8], ["2026-09-02", 26.3]], 30.0, 40.0)]
     return p
+
+
+def _sounding(day: str) -> Hole:
+    """A made-up cone penetration test: loam, sand, clay, sand, with a slight scatter."""
+    parts = [(0.0, 1.4, 1.1, 38, 0), (1.4, 5.0, 11.0, 75, 0), (5.0, 8.2, 1.5, 62, 140), (8.2, 12.0, 19.0, 120, 0)]     # from, to, qc, fs, excess pore pressure
+    probe, friction = [], []
+    for i in range(1, 121):
+        z = round(i * .1, 1)
+        a, b, qc, fs, du = next(v for v in parts if z <= v[1])
+        edge = min(1.0, .55 + (z - a), .55 + (b - z)) if qc > 5 else 1.0
+        wave = 1 + .10 * math.sin(2.3 * i) + .06 * math.sin(.7 * i + 1)
+        probe.append([z, round(qc * edge * wave * (1 + .03 * (z - a)), 2)])
+        friction.append([z, round(fs * edge * (1 + .08 * math.sin(1.9 * i)), 1), round(max(z - 3.1, 0) * 9.81 + du * (1 + .1 * math.sin(i)), 1)])
+    return Hole("h7", "CPT1", "CPT", 500030, 5700020, 52.3, day, probe=probe, friction=friction)

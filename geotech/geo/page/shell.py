@@ -7,7 +7,7 @@ from geo import example, i18n, report
 from geo.draw import scene
 from geo.i18n import t
 from geo.model import Project, ProjectError, check, from_json, to_json
-from geo.page import bending, calc, lab, model, pit, pitwall, settle, survey, ui, units, walls, water
+from geo.page import bending, calc, lab, model, pit, pitwall, series, settle, survey, ui, units, walls, water
 
 
 def bar():
@@ -140,7 +140,8 @@ def main() -> None:
         return
     if mode == "ground":
         tabs("ground", [(t("Aufschlüsse"), survey.page), (t("Schichten & Kennwerte"), units.page), (t("Schnitte"), model.sections),
-                        (t("3D-Modell"), model.model3d), (t("Labor"), lab.page)])
+                        (t("3D-Modell"), model.model3d), (t("Labor"), lab.page), (t("Feldversuche"), lab.field),
+                        (t("Messreihen"), series.page)])
         found = check(ui.project())
         bad = [f for f in found if f.level == "bad"]
         if found:

@@ -527,4 +527,8 @@ def verification_page() -> None:
         t("Wasserhaltung: Dupuit/Thiem, Sichardt, Weyrauch, Brunnengruppe nach Forchheimer."),
         t("Versickerung: DWA-A 138 (2005) und DWA-A 138-1 (2024); die neue Ausgabe ist nur aus veröffentlichten Bemessungen bekannt."),
         t("Baugrubenwand: DIN 4085, DIN 1054, EAB; Fußeinspannung nach Blum, Trägerbohlwand nach Weißenbach, tiefe Gleitfuge nach Kranz. Höchstens eine Ankerlage."),
+        t("Drucksondierung: Bodenverhaltenstyp und Kennwerte nach Robertson; keine Auswertung nach DIN EN 1997-2, Anhang D."),
+        t("Filter: Terzaghi, NRCS (NEH 633, Kap. 26), Kenney und Lau."),
+        t("Pumpversuche: Thiem, Theis, Cooper-Jacob; Slugtest nach Hvorslev. Plattendruckversuch nach DIN 18134."),
+        t("Messreihen: Endsetzung nach dem Hyperbelverfahren, ohne Kriechen."),
         t("Nicht enthalten: Erdbeben, Pfahlgruppen, mehrfach gestützte Wände, Bemessung von Beton und Stahl."))))

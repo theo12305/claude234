@@ -5,7 +5,7 @@ import math
 
 import numpy as np
 
-from geo import trials
+from geo import cpt, fieldtrials, filters, labtrials, trials
 from geo.calc import beam, consolidation, dewatering, footing, group, heave, infiltration, pitwall, slipline, slope, uplift, wall
 from geo.calc.trace import FACTORS, Soil, stress
 from geo.i18n import t
@@ -20,6 +20,49 @@ def _din4017() -> float:
           Soil("4", 5, 8, 20, 10, 22.5, 2)]
     m = footing.averages(la, 2.0, 2.0, 4.0, False)
     return footing.resistance(5, 4, 2, m.phi, m.c, stress(la, 2.0, 2.0) / 2, m.gamma2)["R"]
+
+
+PLATE = [[.01, 0], [.0836, 1.15], [.1615, 2.09], [.2517, 2.87], [.3289, 3.25], [.4224, 3.80], [.5011, 4.21], [.2532, 3.96], [.1243, 3.71], [.005, 2.59],
+         [.0813, 3.23], [.1586, 3.53], [.2509, 3.79], [.3321, 3.99], [.4194, 4.13]]
+# Oude Korendijk, observation wells at 30 m and 90 m: minutes, drawdown [m]; Q = 788 m³/d, aquifer 7 m thick
+KORENDIJK = {30: [(.1, .040), (.25, .080), (.5, .130), (.7, .180), (1, .230), (1.4, .280), (1.9, .330), (2.33, .360), (2.8, .390), (3.36, .420), (4, .450), (5.35, .500), (6.8, .540),
+                  (8.3, .570), (8.7, .580), (10, .600), (13.1, .640), (18, .680), (27, .742), (33, .753), (41, .779), (48, .793), (59, .819), (80, .855), (95, .873), (139, .915),
+                  (181, .935), (245, .966), (300, .990), (360, 1.007), (480, 1.050), (600, 1.053), (728, 1.072), (830, 1.088)],
+             90: [(1.5, .015), (2, .021), (2.16, .023), (2.66, .044), (3, .054), (3.5, .075), (4, .090), (4.33, .104), (5.5, .133), (6, .153), (7.5, .178), (9, .206), (13, .250),
+                  (15, .275), (18, .305), (25, .348), (30, .364), (40, .404), (53, .429), (60, .444), (75, .467), (90, .494), (105, .507), (120, .528), (150, .550), (180, .569),
+                  (248, .593), (301, .614), (363, .636), (422, .657), (542, .679), (602, .688), (680, .701), (785, .718), (845, .716)]}
+SILT = [(2, 100), (.075, 90), (.05, 80), (.02, 60), (.005, 40), (.002, 32)]     # base soil of NRCS example 26-1
+
+
+def _korendijk() -> float:
+    """Mean deviation of both wells from the Theis curve with the parameters published for AQTESOLV [m]."""
+    off = [fieldtrials.theis(66.086 * 7 / 86400, 2.541e-5 * 7, 788 / 86400, r, [m * 60 for m, _ in rows]) - [s for _, s in rows] for r, rows in KORENDIJK.items()]
+    return float(np.sqrt((np.concatenate(off) ** 2).mean()))
+
+
+def _slug() -> float:
+    """Pipe and filter 50 mm in radius, 8 m long; .59 m after 1 min, .245 m after 3 min: m/d."""
+    return _kf("slug", {"rows": [[60, .59], [120, (.59 * .245) ** .5], [180, .245]], "rc": 50, "rw": 50, "length": 8}, "kf") * 86400
+
+
+def _kf(kind: str, data: dict, name: str = "k (T)") -> float:
+    """Permeability of a trial [m/s], as printed with three digits."""
+    return float(dict(trials.evaluate(kind, data).values)[name].split()[0])
+
+
+def _plate(i: int) -> float:
+    (_, a1, a2), _ = fieldtrials.plate(PLATE).figure["fits"][i]
+    return 1.5 * 150 / (a1 + a2 * .5011)
+
+
+def _thiem() -> float:
+    return 788 / (2 * math.pi * -fieldtrials.thiem([[30, 1.088], [90, .716]], 788 / 86.4, 7).figure["fit"][0])
+
+
+def _cone() -> float:
+    """Minnesota DOT: qc 3500 psi, u2 3 psi, a = .8, fs 17 psi, both stresses 5 psi, pa 14.5 psi."""
+    k = 100 / 14.5
+    return float(cpt.index(*(np.array([v * k]) for v in (3500 + 3 * .2, 17, 5, 5)))[0][0])
 
 
 def _acads() -> float:
@@ -105,6 +148,16 @@ def run() -> list[dict]:
         ("Böschung φ = 0, β = 75°: c/(γ·H·η)", .219, _taylor(75), 1.0, 3, "Taylor 1937"),
         ("Proctorversuch: w_Pr [%]", 15.33, _proctor()[0], 1.0, 2, "HTW Dresden, Auelehm"),
         ("Proctorversuch: ρ_Pr [g/cm³]", 1.806, _proctor()[1], .2, 3, "HTW Dresden, Auelehm"),
+        ("Plattendruckversuch: Ev1 [MN/m²]", 28.7, _plate(0), .5, 1, "HMP, Protokoll nach DIN 18134"),
+        ("Plattendruckversuch: Ev2 [MN/m²]", 78.8, _plate(1), .5, 1, "HMP, Protokoll nach DIN 18134"),
+        ("Pumpversuch, stationär: T [m²/d]", 370.0, _thiem(), .5, 0, "Kruseman und de Ridder, Oude Korendijk"),
+        ("Pumpversuch, Theis: mittlere Abweichung [m]", .05006, _korendijk(), 1.0, 4, "AQTESOLV, Oude Korendijk"),
+        ("Slugtest nach Hvorslev: kf [m/d]", .50, _slug(), 1.0, 2, "The Groundwater Project"),
+        ("Durchlässigkeit, konstante Druckhöhe: kf [cm/s]", 3.95e-3, _kf("kconst", {"rows": [[300, 350, 50]], "length": 30, "area": 177}) * 100, .5, 5, "University of Basrah, Example 7.1"),
+        ("Durchlässigkeit, fallende Druckhöhe: kf [cm/s]", 2.27e-3, _kf("kfall", {"rows": [[0, 50], [180, 30]], "length": 20, "area": 10, "pipe": .4}) * 100, .5, 5, "University of Basrah, Example 7.2"),
+        ("Triaxialversuch CU: φ' [°]", 26.5, labtrials.triaxial([[150, 100, 88]]).apply["phi"], .5, 1, "King Saud University, CE 481"),
+        ("Drucksondierung: Qtn", 353.29, _cone(), .5, 1, "Minnesota DOT 64605"),
+        ("Filter für Schluff: max D15 [mm]", .54, filters.limits(SILT)[2], 3.0, 2, "NRCS, Example 26-1"),
         ("Auftrieb eines Kellers, britische Beiwerte: μ", 1.0, uplift.balance(9.81 * 4.5 * 18, 958 + 7.8 / .9, 1.1, .9), 1.0, 3, "Decoding Eurocode 7, 7.4"),
         ("Wasserhaltung 190 × 4 m, H = 5 m, s = 2 m: Q_max [l/s]", 39.6, _inflow(5e-4, 5, 2, 190, 4), .5, 1, "UVP-Verbund, Kap. 11.5, Anlage 5.2.1"),
         ("Wasserhaltung, A_RE = 10 m: Q_max [l/s]", 1.077, _inflow(1e-5, 6, 2.5, 10 * math.sqrt(math.pi), 10 * math.sqrt(math.pi)), .5, 3, "Regierung von Schwaben, 15.6, Anlage 5.1.1"),

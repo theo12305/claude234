@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from geo import ground
+from geo import ground, ifc
 from geo.draw import sheets, view3d
 from geo.i18n import num, t
 from geo.model import Section, new_id
@@ -115,6 +115,8 @@ def model3d() -> None:
         st.download_button(t("3D-Ansicht (HTML)"), lambda: fig.to_html(include_plotlyjs=True).encode(),
                            ui.filename(p.name or "modell") + "_3d.html", "text/html", on_click="ignore", icon=":material/view_in_ar:",
                            help=t("Drehbare Ansicht für den Browser, auch ohne Internet"))
+        st.download_button(t("BIM-Modell (IFC4)"), lambda: ifc.export(p, g), ui.filename(p.name or "modell") + ".ifc", "application/x-step", on_click="ignore", icon=":material/deployed_code:",
+                           help=t("Schichten als geschlossene Körper und Bohrungen mit Kennwerten, für Revit, Allplan, BIMcollab und andere. Lage über den angegebenen EPSG-Code."))
     with b:
         st.markdown(f"**{t('Probe: Wie gut trifft das Modell eine weggelassene Bohrung?')}**")
         rows = ground.leave_one_out(p)

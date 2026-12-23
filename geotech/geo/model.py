@@ -76,6 +76,7 @@ class Hole:
     water_status: str = "unbekannt"
     samples: list[Sample] = field(default_factory=list)
     probe: list[list[float]] = field(default_factory=list)  # [depth, N10] or [depth, qc in MN/m²]
+    friction: list[list] = field(default_factory=list)      # CPT: [depth, fs in kN/m², u2 in kN/m²], values may be missing
 
     @property
     def is_probe(self) -> bool:
@@ -165,6 +166,18 @@ class Trial:
 
 
 @dataclass
+class Series:
+    """Readings over time."""
+    id: str
+    name: str
+    kind: str = "water"           # key of series.KINDS
+    hole: str = ""
+    rows: list[list] = field(default_factory=list)  # [date or date and time as ISO text, value]
+    warn: float | None = None
+    alarm: float | None = None
+
+
+@dataclass
 class Project:
     name: str = ""
     number: str = ""
@@ -177,6 +190,7 @@ class Project:
     sections: list[Section] = field(default_factory=list)
     lab: list[LabTest] = field(default_factory=list)
     trials: list[Trial] = field(default_factory=list)
+    series: list[Series] = field(default_factory=list)
     calc: dict = field(default_factory=dict)  # inputs of the calculations by kind
 
     def hole(self, hole_id: str) -> Hole | None:
@@ -206,7 +220,7 @@ def to_json(p: Project) -> str:
                       allow_nan=False)
 
 
-_LISTS = {"holes": Hole, "units": Unit, "sections": Section, "lab": LabTest, "trials": Trial, "layers": Layer, "water": Water,
+_LISTS = {"holes": Hole, "units": Unit, "sections": Section, "lab": LabTest, "trials": Trial, "series": Series, "layers": Layer, "water": Water,
           "samples": Sample}
 
 

@@ -11,7 +11,8 @@ COLOURS = ("#0e7490", "#c2410c", "#6d28d9", "#15803d", "#b45309", "#be185d", "#1
 FRACTIONS = ((.002, .063, "Schluff"), (.063, 2, "Sand"), (2, 63, "Kies"))
 
 
-def grading_sheet(curves: list[tuple[str, list[tuple[float, float]]]]) -> Scene:
+def grading_sheet(curves: list[tuple[str, list[tuple[float, float]]]], band: tuple[float, float, str] | None = None) -> Scene:
+    """``band``: permitted diameters at 15 % passing (from, to, name)."""
     s = Scene(200, 118 + 5 * math.ceil(len(curves) / 3))
     x0, y0, w, h = 16.0, 18.0, 176.0, 84.0
     lo, hi = math.log10(.001), math.log10(100)
@@ -35,6 +36,11 @@ def grading_sheet(curves: list[tuple[str, list[tuple[float, float]]]]) -> Scene:
     s.rect(x0, y0, w, h, width=.35)
     s.text(x0 + w / 2, y0 + h + 7.4, t("Korndurchmesser d [mm]"), 2.3, anchor="middle")
     s.text(5, y0 + h / 2, t("Massenanteil < d [%]"), 2.3, anchor="middle", rotate=90)
+    if band:
+        a, b, text = band
+        if a <= b:
+            s.rect(px(a), py(15) - 1.6, px(b) - px(a), 3.2, fill="#bbe5c8", colour="#15803d", width=.25)
+        s.text(px(max(a, b)) + 1.5, py(15) + .8, text, 2.2, bold=True, colour="#15803d")
     for i, (name, pts) in enumerate(curves):
         colour = COLOURS[i % len(COLOURS)]
         pts = sorted((min(max(d, .001), 100), p) for d, p in pts if d > 0)

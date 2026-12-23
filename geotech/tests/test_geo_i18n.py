@@ -4,7 +4,7 @@ import pathlib
 import string
 
 import geo
-from geo import lab, model, params, soils
+from geo import cpt, lab, model, params, series, soils
 from geo.calc import consolidation, infiltration, pile
 from geo.draw import calc_sheets, sheets
 from geo import en, en_modules, trials
@@ -36,6 +36,7 @@ def _data() -> set[str]:
     out |= {name for name, _ in trials.KINDS.values()}
     for spec in trials.SPECS.values():  # labels that are not only symbols
         out |= {label for _, label, _ in spec.columns if label[0] not in "wρστ"} | {label for _, label, *_ in spec.singles}
+    out |= {name for name, *_ in series.KINDS.values()} | set(cpt.NAMES.values())
     return out - {""}
 
 

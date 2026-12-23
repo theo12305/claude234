@@ -44,7 +44,7 @@ def _input(trial: Trial) -> None:
     for i in range(0, len(spec.singles), 3):
         for box, (key, label, unit, default, digits) in zip(st.columns(3), spec.singles[i:i + 3]):
             with box:
-                ui.field(d, key, t(label), default, unit, step=10.0 ** -min(digits, 2) * (10 if digits < 2 else 1), digits=digits, scope=scope)
+                ui.field(d, key, t(label), default, unit, step=10.0 ** -min(digits, 2) * (10 if digits < 2 else 1), digits=digits, scope=f"{scope}.data")
     if spec.columns:
         names = [k for k, *_ in spec.columns]
 
@@ -67,7 +67,7 @@ def _result(trial: Trial) -> None:
         st.info(str(err))
         return
     name, norm = trials.KINDS[trial.kind]
-    ui.answer(True, e.lead, e.answer)
+    ui.answer(not any(b.endswith(t("nicht erfüllt")) for _, b in e.values), e.lead, e.answer)
     if len(e.values) > 1:
         st.html("<table class='checks'>" + "".join(f"<tr><td>{a}</td><td class='r'>{b}</td></tr>" for a, b in e.values) + "</table>")
     drawing = lab_sheets.sheet(trial.kind, trial.name, e)

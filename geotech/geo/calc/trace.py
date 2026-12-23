@@ -30,6 +30,9 @@ CONTROL = {
     "infiltration": "Stadt Frankenthal; LBM Rheinland-Pfalz, L 369; Stadt Templin, Konzept Herzfelde",
     "pitwall": "Walz, EAB-Seminar TU München 2006; HTW Dresden, Übungen Trägerbohlwand und Tiefe Gleitfuge",
     "lateral": "Rocscience, RSPile Verification; gemsoftware.ai, Example 2", "beam": "", "underpin": "",
+    "plate": "HMP, Protokoll nach DIN 18134", "thiem": "Kruseman und de Ridder, Oude Korendijk", "pump": "Kruseman und de Ridder, Oude Korendijk; AQTESOLV",
+    "slug": "The Groundwater Project, Hydraulic Testing", "triaxial": "King Saud University CE 481", "kconst": "University of Basrah, Example 7.1", "kfall": "University of Basrah, Example 7.2",
+    "cpt": "Minnesota DOT 64605", "filter": "NRCS, National Engineering Handbook 633, Kap. 26",
     "proctor": "HTW Dresden, Proctorversuch Auelehm",
 }
 

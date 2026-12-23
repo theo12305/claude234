@@ -53,6 +53,18 @@ def frame(s: Scene, x: float, y: float, w: float, h: float, xr, yr, title: str =
     return px, py
 
 
+def log_y(s: Scene, x: float, y: float, w: float, h: float, xr, yr, title: str = "", xl: str = "", yl: str = ""):
+    """A frame with a logarithmic y axis upwards; returns the functions for values."""
+    a, b = math.log10(yr[0]), math.log10(yr[1])
+    px, py = frame(s, x, y, w, h, xr, (a, b), title, xl, yl, yt=[])
+    marks = [m * 10.0 ** d for d in range(math.floor(a), math.ceil(b) + 1) for m in ((1, 2, 5) if b - a > .7 else (1, 2, 3, 4, 5, 6, 8))]
+    for v in marks:
+        if yr[0] <= v <= yr[1]:
+            s.line(x, py(math.log10(v)), x + w, py(math.log10(v)), .08, GRID)
+            s.text(x - 1.2, py(math.log10(v)) + .7, num(v, _digits([v])), 2, anchor="end")
+    return px, lambda v: py(math.log10(v))
+
+
 def curve(s: Scene, px, py, xs, ys, colour: str = TEAL, width: float = .55, dash=None) -> None:
     s.poly([(px(a), py(b)) for a, b in zip(xs, ys)], closed=False, width=width, colour=colour, dash=dash)
 

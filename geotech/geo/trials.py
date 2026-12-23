@@ -1,13 +1,14 @@
-"""Laboratory trials beside grading and Atterberg limits (lab.py): shear, Proctor, oedometer, density, water content, grain
+"""Laboratory trials beside grading and Atterberg limits (lab.py) and the list of all trials: shear, Proctor, oedometer, density, water content, grain
 density, loss on ignition, unconfined compression. Every evaluation returns its values with all steps. No Streamlit."""
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
 
 import numpy as np
 
+from geo import fieldtrials, labtrials
 from geo.calc.trace import WATER, Refusal, Trace
+from geo.evaluation import Evaluation, Spec, full_rows, line
 from geo.i18n import num, t
 from geo.lab import density_name
 
@@ -22,37 +23,9 @@ KINDS = {
     "grain": ("Korndichte", "DIN EN ISO 17892-3"),
     "loi": ("Glühverlust", "DIN 18128"),
     "uniaxial": ("Einaxialer Druckversuch", "DIN EN ISO 17892-7"),
+    **labtrials.KINDS, **fieldtrials.KINDS,
 }
-
-
-@dataclass
-class Evaluation:
-    lead: str
-    answer: str
-    values: list[tuple[str, str]]
-    trace: Trace
-    notes: list[str] = field(default_factory=list)
-    apply: dict[str, float] = field(default_factory=dict)  # parameters for a unit
-    figure: dict = field(default_factory=dict)             # what the drawing needs
-    checks: list = field(default_factory=list)             # none; same shape as the results of the calculations
-
-
-def _rows(rows, columns: int, least: int) -> list[list[float]]:
-    """The complete rows; a row with a gap is left out."""
-    out = [r[:columns] for r in rows if len(r) >= columns and all(v is not None for v in r[:columns])]
-    if len(out) < least:
-        raise Refusal(t("Mindestens {n} vollständige Zeilen eingeben.", n=least))
-    return out
-
-
-def line(xy: list[tuple[float, float]]) -> tuple[float, float, float]:
-    """Straight line by least squares: slope, intercept, coefficient of determination."""
-    x, y = np.array(xy, float).T
-    if np.ptp(x) < 1e-9:
-        raise Refusal(t("Die Normalspannungen müssen sich unterscheiden."))
-    m, b = np.polyfit(x, y, 1)
-    rest, total = ((y - m * x - b) ** 2).sum(), ((y - y.mean()) ** 2).sum()
-    return float(m), float(b), float(1 - rest / total) if total > 0 else 1.0
+FIELD = tuple(fieldtrials.KINDS)
 
 
 def envelope(xy: list[tuple[float, float]]) -> tuple[float, float, float, bool]:
@@ -69,7 +42,7 @@ def envelope(xy: list[tuple[float, float]]) -> tuple[float, float, float, bool]:
 
 def shear(rows: list[list[float | None]]) -> Evaluation:
     """Rows: normal stress, peak shear stress, residual shear stress (may be missing) [kN/m²]."""
-    peak = [(a, b) for a, b in _rows(rows, 2, 2)]
+    peak = [(a, b) for a, b in full_rows(rows, 2, 2)]
     if any(a <= 0 or b < 0 for a, b in peak):
         raise Refusal(t("Spannungen müssen positiv sein."))
     rest = [(r[0], r[2]) for r in rows if len(r) > 2 and None not in (r[0], r[2])]
@@ -167,7 +140,7 @@ def oedometer(rows: list[list[float | None]], h0: float | None, s0: float | None
               rho_d: float | None = None, rho_s: float | None = None) -> Evaluation:
     """Rows in the order of the trial: stress [kN/m²], settlement [mm] since the start. h0 = initial height [mm]. Moduli refer
     to the initial height."""
-    pts = [(a, b) for a, b in _rows(rows, 2, 3)]
+    pts = [(a, b) for a, b in full_rows(rows, 2, 3)]
     if not h0 or h0 <= 0:
         raise Refusal(t("Die Anfangshöhe fehlt."))
     if any(a < 0 or not -h0 < b < h0 for a, b in pts):
@@ -292,7 +265,7 @@ def _mean(kind: str, singles: list[float], unit: str, digits: int, tr: Trace, li
 def water(rows: list[list[float | None]]) -> Evaluation:
     """Rows: container, container + moist soil, container + dry soil [g]."""
     tr, singles = Trace(), []
-    for i, (b, wet, dry) in enumerate(_rows(rows, 3, 1), 1):
+    for i, (b, wet, dry) in enumerate(full_rows(rows, 3, 1), 1):
         if not 0 <= b < dry <= wet:
             raise Refusal(t("Zeile {i}: Es muss gelten: Behälter < trocken ≤ feucht.", i=i))
         singles.append((wet - dry) / (dry - b) * 100)
@@ -307,7 +280,7 @@ def grain(rows: list[list[float | None]], rho_w: float | None = .9982) -> Evalua
     if not rho_w or not .95 < rho_w <= 1.0:
         raise Refusal(t("Dichte des Wassers prüfen (0,95 bis 1,00 g/cm³)."))
     tr, singles = Trace(), []
-    for i, (p, ps, psw, pw) in enumerate(_rows(rows, 4, 1), 1):
+    for i, (p, ps, psw, pw) in enumerate(full_rows(rows, 4, 1), 1):
         solid = ps - p
         displaced = solid + pw - psw
         if solid <= 0 or displaced <= 0 or pw <= p or psw <= pw:
@@ -323,7 +296,7 @@ def grain(rows: list[list[float | None]], rho_w: float | None = .9982) -> Evalua
 def loi(rows: list[list[float | None]]) -> Evaluation:
     """Rows: crucible, crucible + dry soil, crucible + ignited soil [g]."""
     tr, singles = Trace(), []
-    for i, (c, dry, burnt) in enumerate(_rows(rows, 3, 1), 1):
+    for i, (c, dry, burnt) in enumerate(full_rows(rows, 3, 1), 1):
         if not 0 <= c < burnt <= dry:
             raise Refusal(t("Zeile {i}: Es muss gelten: Tiegel < geglüht ≤ trocken.", i=i))
         singles.append((dry - burnt) / (dry - c) * 100)
@@ -337,7 +310,7 @@ def uniaxial(rows: list[list[float | None]], h0: float | None, d0: float | None,
     """Rows: shortening [mm], axial force [N]. h0, d0 [mm]. Without a peak the stress at the strain ``limit`` [%] counts."""
     if not h0 or not d0 or not limit:
         raise Refusal(t("Höhe, Durchmesser und Grenzdehnung eingeben."))
-    pts = sorted((a, b) for a, b in _rows(rows, 2, 3))
+    pts = sorted((a, b) for a, b in full_rows(rows, 2, 3))
     area = math.pi * d0 ** 2 / 4  # mm²
     if any(a < 0 or b < 0 or a >= h0 for a, b in pts):
         raise Refusal(t("Stauchung und Kraft prüfen."))
@@ -366,14 +339,6 @@ def uniaxial(rows: list[list[float | None]], h0: float | None, d0: float | None,
                       {"cu": round(qu / 2, 0)}, {"curve": curve, "peak": (strain, qu)})
 
 
-@dataclass
-class Spec:
-    """Input of a trial: columns (key, label, format) and single values (key, label, unit, default, digits)."""
-    columns: tuple
-    singles: tuple
-    run: object
-
-
 SPECS = {
     "shear": Spec((("s", "σ' [kN/m²]", "%.1f"), ("p", "τ_f [kN/m²]", "%.1f"), ("r", "τ_R [kN/m²]", "%.1f")), (), shear),
     "proctor": Spec((("w", "w [%]", "%.2f"), ("d", "ρd [g/cm³]", "%.3f"), ("m", "ρ [g/cm³]", "%.3f")),
@@ -390,6 +355,7 @@ SPECS = {
     "loi": Spec((("c", "Tiegel [g]", "%.3f"), ("d", "Tiegel + trocken [g]", "%.3f"), ("b", "Tiegel + geglüht [g]", "%.3f")), (), loi),
     "uniaxial": Spec((("s", "Stauchung [mm]", "%.2f"), ("f", "Kraft [N]", "%.1f")),
                      (("h0", "Probenhöhe", "mm", 100.0, 1), ("d0", "Durchmesser", "mm", 50.0, 1), ("limit", "Grenzdehnung", "%", 15.0, 0)), uniaxial),
+    **labtrials.SPECS, **fieldtrials.SPECS,
 }
 
 

@@ -4,12 +4,14 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from geo import lab, soils, trials
+from geo import filters, lab, soils, trials
+from geo.calc.trace import Refusal
 from geo.draw import curves
 from geo.i18n import num, t
 from geo.model import LabTest, new_id
 from geo.page import trials as trials_page
 from geo.page import ui
+from geo.page.calc import _outcome
 from geo.page.survey import _num
 
 SIEVES = (.002, .0063, .02, .063, .125, .25, .5, 1.0, 2.0, 4.0, 8.0, 16.0, 31.5, 63.0)
@@ -23,8 +25,11 @@ def _add() -> None:
 
 
 def page() -> None:
-    names = {"grading": t("Körnung, Zustandsgrenzen"), **{k: t(v[0]) for k, v in trials.KINDS.items()}}
+    names = {"grading": t("Körnung, Zustandsgrenzen"), **{k: t(v[0]) for k, v in trials.KINDS.items() if k not in trials.FIELD}, "filter": t("Filterkriterien")}
     kind = st.pills(t("Versuchsart"), list(names), format_func=names.get, default="grading", required=True, key="labkind", label_visibility="collapsed")
+    if kind == "filter":
+        _filter()
+        return
     if kind != "grading":
         trials_page.page(kind)
         return
@@ -75,6 +80,39 @@ def page() -> None:
             st.rerun()
     with right:
         _result(test)
+
+
+def field() -> None:
+    names = {k: t(trials.KINDS[k][0]) for k in trials.FIELD}
+    kind = st.pills(t("Versuchsart"), list(names), format_func=names.get, default="plate", required=True, key="fieldkind", label_visibility="collapsed")
+    trials_page.page(kind)
+
+
+def _filter() -> None:
+    """Filter rules between two gradings of the laboratory."""
+    p = ui.project()
+    names = {o.id: o.name for o in p.lab if o.curve and lab.check_curve(o.curve) is None}
+    if len(names) < 2:
+        st.info(t("Zwei Proben mit Kornverteilung nötig: den Basisboden und den Filter. Unter „Körnung, Zustandsgrenzen“ anlegen."))
+        return
+    d = p.calc.setdefault("filter", {})
+    left, right = st.columns([1, 1.5], gap="medium")
+    with left:
+        a = ui.choice(d, "base", t("Basisboden"), list(names), list(names)[0], names, scope="filter", help=t("der Boden, der zurückgehalten werden soll"))
+        b = ui.choice(d, "filter", t("Filter"), list(names), list(names)[1], names, scope="filter")
+        if a == b:
+            st.info(t("Zwei verschiedene Proben wählen."))
+            return
+    pick = [next(o for o in p.lab if o.id == i) for i in (a, b)]
+    with right:
+        try:
+            r = filters.design(*(o.curve for o in pick), names=(pick[0].name, pick[1].name))
+        except Refusal as e:
+            st.error(str(e))
+            return
+        drawing = curves.grading_sheet([(o.name, o.curve) for o in pick], (*r.band, t("zulässig für D15")))
+        inputs = [(t("Basisboden"), pick[0].name), (t("Filter"), pick[1].name)]
+        _outcome(t("Filterkriterien"), r, drawing, inputs, [], t("Kornverteilungen aus dem Labor"), "filter", table_values=False)
 
 
 def _result(test: LabTest) -> None:

@@ -12,8 +12,8 @@ from geo.ground import column_of_hole
 from geo.i18n import num
 
 APP = str(pathlib.Path(__file__).resolve().parents[1] / "app.py")
-GROUND = {"de": ["Aufschlüsse", "Schichten & Kennwerte", "Schnitte", "3D-Modell", "Labor"],
-          "en": ["Explorations", "Layers & parameters", "Sections", "3D model", "Laboratory"]}
+GROUND = {"de": ["Aufschlüsse", "Schichten & Kennwerte", "Schnitte", "3D-Modell", "Labor", "Feldversuche", "Messreihen"],
+          "en": ["Explorations", "Layers & parameters", "Sections", "3D model", "Laboratory", "Field tests", "Monitoring"]}
 CALC = {"de": [("Gründung", ["Flachgründung", "Mehrere Fundamente", "Zeitsetzung", "Bohrpfahl", "Pfahl quer belastet", "Balken auf Boden"]), ("Baugrube", ["Baugrubenwand", "Unterfangung", "Auftrieb", "Hydraulischer Grundbruch", "Wasserhaltung"]), ("Böschung & Stützwand", ["Böschung", "Stützwand"]),
                ("Versickerung", ["Versickerung"]),
                ("Prüfung", ["Prüfung"])],
@@ -136,8 +136,9 @@ def test_laboratory_trials(lang):
     p.trials = [Trial(f"v{i}", k, k, "h1", 2.2, data) for i, (k, data) in enumerate(TRIALS.items())]
     place = ("ground", GROUND[lang][4], "", "")
     for kind in trials.KINDS:
-        at.session_state["labkind"] = kind
-        _go(at, place, lang)
+        field = kind in trials.FIELD
+        at.session_state["fieldkind" if field else "labkind"] = kind
+        _go(at, ("ground", GROUND[lang][5], "", "") if field else place, lang)
         assert "class='answer'" in _html(at), kind
         assert not at.error
     at.session_state["labkind"] = "shear"
@@ -154,5 +155,33 @@ TRIALS = {
     "oedometer": {"rows": [[0, 0], [25, .2], [50, .34], [100, .55], [200, .82], [400, 1.14], [100, 1.08]], "rho_d": 1.6, "rho_s": 2.7},
     "density": {"volume": 480.0, "mass": 912.0, "w": 14.0, "loose": 1.45, "dense": 1.80},
     "water": {"rows": [[21.4, 96.2, 84.9]]}, "grain": {"rows": [[40, 60, 152.5, 140]]}, "loi": {"rows": [[20, 35, 34.4]]},
+    "triaxial": {"rows": [[200, 120, 102], [400, 230, 200], [600, 356, 299]]}, "uu": {"rows": [[100, 80], [200, 84], [300, 83]]},
+    "kconst": {"rows": [[300, 350, 50]], "length": 30, "area": 177, "temp": 20}, "kfall": {"rows": [[0, 50], [90, 39], [180, 30]], "length": 20, "area": 10, "pipe": .4, "temp": 20},
+    "plate": {"rows": [[.01, 0], [.08, .75], [.16, 1.62], [.24, 2.41], [.5, 4.83], [.25, 4.55], [.01, 3.12], [.08, 3.55], [.24, 4.31], [.42, 4.92]], "need_ev2": 45, "ratio": 2.3},
+    "thiem": {"rows": [[10, 1.4], [30, 1.088], [90, .716]], "q": 9.12, "thick": 7},
+    "pump": {"rows": [[1, .23], [4, .45], [10, .6], [33, .753], [95, .873], [300, .99], [830, 1.088]], "q": 9.12, "r": 30, "thick": 7},
+    "slug": {"rows": [[60, .59], [120, .38], [180, .245]], "rc": 50, "rw": 50, "length": 8},
     "uniaxial": {"rows": [[0, 0], [2, 150], [4, 260], [6, 310], [8, 300]]},
 }
+
+
+@pytest.mark.parametrize("lang", ["de", "en"])
+def test_filter_series_and_cone(lang):
+    at = _open(lang)
+    p = at.session_state["project"]
+    at.session_state["labkind"] = "filter"
+    _go(at, ("ground", GROUND[lang][4], "", ""), lang)
+    assert "class='answer'" in _html(at) and "NRCS" in _html(at) and not at.error
+    prefix = "p1.series"
+    at.session_state[prefix] = "m1"
+    _go(at, ("ground", GROUND[lang][6], "", ""), lang)
+    at.session_state[f"ground.{lang}"] = GROUND[lang][6]    # the test runner does not send the open tab again
+    _button(at, "input")
+    assert [w.depth for w in p.hole("h5").water][-1] == 2.58
+    at.session_state[prefix] = "m2"
+    _go(at, ("ground", GROUND[lang][6], "", ""), lang)
+    assert "class='answer'" in _html(at) and not at.error
+    _go(at, ("ground", GROUND[lang][0], "", ""), lang)
+    at.session_state["p1.hole"] = "h7"
+    _go(at, ("ground", GROUND[lang][0], "", ""), lang)
+    assert any(n.label == "Nkt" for n in at.number_input) and len(at.dataframe) >= 1 and not at.error

@@ -1,8 +1,8 @@
 # Baugrund & Co.: geotechnical planning
 
 Streamlit app of its own, next to GHEtool & Co. It does not import `ghe_web`. From raw survey data it draws borehole
-profiles (based on DIN 4023), cross-sections and a 3D ground model, proposes typical soil parameters, and calculates
-shallow foundations, slopes, retaining walls and bored piles with them. German and English.
+profiles (based on DIN 4023), cross-sections and a 3D ground model, proposes typical soil parameters, evaluates laboratory
+and field tests, and calculates foundations, excavations, slopes, walls, dewatering and infiltration. German and English.
 
     pip install -r geotech/requirements.txt
     streamlit run geotech/app.py          # from the repository root
@@ -41,6 +41,11 @@ shallow foundations, slopes, retaining walls and bored piles with them. German a
 | Dewatering | Dupuit/Thiem, Sichardt, Weyrauch, Forchheimer | steady state, checked against public design reports |
 | Infiltration | DWA-A 138 (2005), DWA-A 138-1 (2024) | the 2024 text is not at hand, formulas from published designs |
 | Laboratory trials | DIN EN ISO 17892 series, DIN 18127, DIN 18128 | standards not at hand, evaluation from first principles |
+| Field tests | DIN 18134 (plate), Thiem, Theis, Cooper-Jacob (pumping), Hvorslev (slug) | confined aquifer for Theis, no leakage or boundaries |
+| Cone penetration test | GEF and tables; soil behaviour type after Robertson, CPT Guide 2024 | correlations; DIN EN 1997-2 annex D not at hand |
+| Filter criteria | Terzaghi, NRCS NEH 633 chapter 26, Kenney and Lau | no geotextiles |
+| Readings over time | limits, rate, hyperbolic settlement forecast | no creep |
+| IFC export | IFC4, layers as closed bodies, boreholes, parameters | validated with ifcopenshell |
 
 Not included: walls with several supports, earthquake, pile groups, concrete design.
 The page "Prüfung" compares the calculations with published solutions every time it is opened.

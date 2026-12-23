@@ -169,7 +169,7 @@ def _probe(s: Scene, h: Hole, x: float, w: float, top: float, m: float, off: flo
     biggest = max(v for _, v in h.probe)
     limit = next((v for v in (5, 10, 20, 30, 40, 50, 60, 80, 100, 150, 200) if v >= biggest), biggest)
     label = "qc [MN/m²]" if cpt else "N10"
-    s.text(x, top - 7.4, f"{h.name}  {label}", 2.2, bold=True)
+    s.text(x + w, top - 6, f"{h.name}  {label}", 2.2, bold=True, anchor="end")
     for i in range(6):
         gx = x + w * i / 5
         s.line(gx, top, gx, y_end, .08, "#b8c0ca")
