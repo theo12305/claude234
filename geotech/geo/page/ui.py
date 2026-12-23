@@ -31,7 +31,7 @@ def css() -> None:
     st.html(f"""<style>
 :root {{--card:{c['card']};--line:{c['line']};--muted:{c['muted']};--accent:{c['accent']};--bar:{c['bar']};
   --bar-text:{c['bar_text']};--answer:{c['answer']};--shadow:{c['shadow']};}}
-.block-container {{padding-top: 3.2rem; padding-bottom: 4rem; max-width: 2400px;
+.block-container {{padding-top: 4.6rem; padding-bottom: 4rem; max-width: 2400px;
   padding-left: clamp(1rem, 2.5vw, 3.5rem); padding-right: clamp(1rem, 2.5vw, 3.5rem);}}
 h1, h2, h3, h4, h5 {{letter-spacing: -0.01em;}}
 .st-key-appbar {{background: var(--bar); color: var(--bar-text); border-radius: 16px; padding: 12px 18px; margin-bottom: 4px;
