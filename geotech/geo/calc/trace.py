@@ -24,7 +24,9 @@ FACTORS = {
 
 # how far a calculation is compared with published numbers; shown on the page and in the PDF
 CONTROL = {
-    "footing": "DIN 4017 Beiblatt 1", "slope": "ACADS 1(a), Taylor 1937", "wall": "", "pile": "", "uplift": "",
+    "footing": "DIN 4017 Beiblatt 1", "slope": "ACADS 1(a), Taylor 1937", "wall": "", "pile": "", "uplift": "", "heave": "",
+    "dewatering": "Regierung von Schwaben, Wasserhaltungen AUGUSTA; UVP-Verbund, Kap. 11.5 Anlage 5",
+    "infiltration": "Stadt Frankenthal; LBM Rheinland-Pfalz, L 369; Stadt Templin, Konzept Herzfelde",
     "proctor": "HTW Dresden, Proctorversuch Auelehm",
 }
 

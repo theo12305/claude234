@@ -60,3 +60,26 @@ def curve(s: Scene, px, py, xs, ys, colour: str = TEAL, width: float = .55, dash
 def dots(s: Scene, px, py, pts, colour: str = INK, r: float = .9) -> None:
     for a, b in pts:
         s.circle(px(a), py(b), r, fill=colour, colour=None)
+
+
+def isolines(s: Scene, px, py, xs, ys, z, levels, colour: str, digits: int = 1, at: float = .5, label_every: int = 1, box=None) -> None:
+    """Contour lines of z (rows = ys) with their value on the longest piece. ``box``: x0, y0, x1, y1 on the sheet that the lines must not leave."""
+    import contourpy
+    import numpy as np
+    gen = contourpy.contour_generator(np.asarray(xs), np.asarray(ys), np.ma.masked_invalid(z))
+    placed: list[tuple[float, float]] = []
+    for i, level in enumerate(levels):
+        pieces = [[(px(a), py(b)) for a, b in line] for line in gen.lines(level) if len(line) > 4]
+        for line in pieces:
+            s.poly(line, closed=False, width=.28, colour=colour)
+        if pieces and label_every and i % label_every == 0:
+            line = max(pieces, key=len)
+            a, b = line[min(len(line) - 1, int(len(line) * at))]
+            text = num(level, digits)
+            half = len(text) * .68 + .5
+            if any(abs(a - c) < 2 * half and abs(b - d) < 2.6 for c, d in placed):
+                continue
+            if box is None or box[0] + half < a < box[2] - half and box[1] + 1.5 < b < box[3] - 1.5:
+                s.rect(a - half, b - 1.4, 2 * half, 2.5, fill="#ffffff", colour=None)
+                placed.append((a, b))
+                s.text(a, b + .65, text, 1.8, anchor="middle", colour=colour)

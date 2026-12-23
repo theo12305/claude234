@@ -40,10 +40,13 @@ def project() -> Project:
     p.units = ground.suggest_units(p)
     for u in p.units:
         if u.group == "GW":
-            u.qc, u.source = 15.0, u.source + " / qc: Annahme"
+            u.qc, u.kf, u.source = 15.0, 1e-3, u.source + " / qc, kf: Annahme"
+        elif u.group == "SU" and u.name.startswith("Feinsand"):
+            u.kf, u.source = 2e-5, u.source + " / kf: Annahme"
     p.sections = [Section("q1", "A–A'", ["h1", "h5", "h3"], 5), Section("q2", "B–B'", ["h1", "h2"], 5)]
     p.lab = [LabTest("l1", "P1", "h1", 2.2, [[.002, 2], [.0063, 4], [.02, 6], [.063, 11], [.125, 48], [.25, 93], [.5, 99], [1, 100]], None, 21, 18.5),
              LabTest("l2", "SP1", "h1", 5.2, [], 19, 31, 16)]
+    p.calc["infiltration"] = {"place": "h5", "au": 200.0, "area": 40.0, "f_place": .8, "method": "small", "rain": [[10.0, 220.0], [30.0, 115.0], [60.0, 72.0], [120.0, 43.0], [240.0, 25.0], [360.0, 18.5], [720.0, 11.0], [1440.0, 6.3]]}  # no real place
     p.trials = [Trial("v1", "SP1 Scherversuch", "shear", "h1", 5.2, {"rows": [[50.0, 34.0, 29.0], [100.0, 60.0, 53.0], [200.0, 111.0, 98.0]]}),
                 Trial("v2", "SP1 Kompression", "oedometer", "h1", 5.2, {"rows": [[0.0, 0.0], [25.0, .16], [50.0, .29], [100.0, .50], [200.0, .79], [400.0, 1.16],
                                                                                   [100.0, 1.08]], "h0": 20.0, "s0": 50.0, "s1": 150.0}),

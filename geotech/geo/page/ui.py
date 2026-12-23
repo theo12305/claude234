@@ -116,7 +116,7 @@ def field(d: dict, name: str, label: str, default: float | None, unit: str = "",
     """A number input that keeps its value in the project (``d``), also while it is not on screen."""
     value = d.get(name, default)
     d[name] = st.number_input(f"{label} [{unit}]" if unit else label, value=None if value is None else float(value),
-                              min_value=low, max_value=high, step=float(step), format=f"%.{digits}f", help=help,
+                              min_value=None if low is None else float(low), max_value=None if high is None else float(high), step=float(step), format=f"%.{digits}f", help=help,
                               key=f"{gen()}.{scope}.{name}")
     return d[name]
 

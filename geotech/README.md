@@ -33,7 +33,10 @@ shallow foundations, slopes, retaining walls and bored piles with them. German a
 | Earth pressure | Coulomb/Müller-Breslau, DIN 4085 | active only |
 | Bored pile | empirical values of the EA-Pfähle | single pile, axial compression |
 | Uplift | DIN 1054, limit state UPL, factors after amendment A2 as printed in Möller | wall friction optional |
+| Hydraulic heave | plane seepage by finite volumes, Terzaghi's body, DIN 1054/A2 | no published worked example found |
+| Dewatering | Dupuit/Thiem, Sichardt, Weyrauch, Forchheimer | steady state, checked against public design reports |
+| Infiltration | DWA-A 138 (2005), DWA-A 138-1 (2024) | the 2024 text is not at hand, formulas from published designs |
 | Laboratory trials | DIN EN ISO 17892 series, DIN 18127, DIN 18128 | standards not at hand, evaluation from first principles |
 
-Not included: excavation support and anchors, hydraulic heave, earthquake, pile groups, concrete design.
+Not included: excavation support and anchors, earthquake, pile groups, concrete design.
 The page "Prüfung" compares the calculations with published solutions every time it is opened.

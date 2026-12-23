@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 
 from geo import trials
-from geo.calc import footing, slope, uplift, wall
+from geo.calc import dewatering, footing, heave, infiltration, slope, uplift, wall
 from geo.calc.trace import Soil, stress
 from geo.i18n import t
 
@@ -38,6 +38,11 @@ def _proctor() -> tuple[float, float]:
     return trials.proctor([[10.12, 1.650, None], [12.96, 1.757, None], [15.46, 1.806, None], [18.69, 1.734, None], [24.81, 1.561, None]]).figure["opt"]
 
 
+def _inflow(kf: float, height: float, s: float, a: float, b: float) -> float:
+    """Inflow with 10 % and 20 % allowance as in both design reports [l/s]."""
+    return dewatering.design(dewatering.Aquifer(kf, 0, height), a, b, s, 1).q_max
+
+
 def run() -> list[dict]:
     closed = t("geschlossene Lösung")
     cases = [
@@ -55,6 +60,17 @@ def run() -> list[dict]:
         ("Proctorversuch: w_Pr [%]", 15.33, _proctor()[0], 1.0, 2, "HTW Dresden, Auelehm"),
         ("Proctorversuch: ρ_Pr [g/cm³]", 1.806, _proctor()[1], .2, 3, "HTW Dresden, Auelehm"),
         ("Auftrieb eines Kellers, britische Beiwerte: μ", 1.0, uplift.balance(9.81 * 4.5 * 18, 958 + 7.8 / .9, 1.1, .9), 1.0, 3, "Decoding Eurocode 7, 7.4"),
+        ("Wasserhaltung 190 × 4 m, H = 5 m, s = 2 m: Q_max [l/s]", 39.6, _inflow(5e-4, 5, 2, 190, 4), .5, 1, "UVP-Verbund, Kap. 11.5, Anlage 5.2.1"),
+        ("Wasserhaltung, A_RE = 10 m: Q_max [l/s]", 1.077, _inflow(1e-5, 6, 2.5, 10 * math.sqrt(math.pi), 10 * math.sqrt(math.pi)), .5, 3, "Regierung von Schwaben, 15.6, Anlage 5.1.1"),
+        ("Mulde, Ausgabe 2005: V [m³]", 4.50, infiltration.trough_volume(150, 15, 5.26e-5 / 2, 60, 87, 1.2), .5, 2, "Stadt Frankenthal, Studernheim West"),
+        ("Mulde, Ausgabe 2024: A_S [m²]", 147.7, infiltration.trough_area(849, .2, 6e-7, 1440, 4.4, 1.2, False), .5, 1, "Stadt Templin, Herzfelde"),
+        ("Rigole, Ausgabe 2024: L [m]", 54.50, infiltration.trench_length(11006, 6, 1.2, .95, infiltration.Rate(1e-5, False), 360, 16.7, 1.2), .5, 2, "Stadt Templin, Herzfelde"),
+        ("Rigole, Ausgabe 2005: L [m]", 79.0, infiltration.trench_length(330, 1.75, .3, .35, infiltration.rate(1e-5, True), 60, 152.2, 1.2, 3.95 / 4320), .5, 1,
+         "LBM Rheinland-Pfalz, L 369"),
+        ("Rigole mit Rohr: L [m]", 12.8, infiltration.trench_length(993, 2, 2, infiltration.storage(2, 2, .35, .3, .32, 1), infiltration.rate(3e-4, True), 20, 186.7, 1.2),
+         .5, 1, "Stadt Freilassing, Mitterfeld"),
+        ("Schacht, Ausgabe 2005: z [m]", 1.996, infiltration.shaft_depth(100, 1.5, 1.76, 5.3e-5 / 2, 60, 110, 1.1), .5, 3, "Stadt Frankenthal, Studernheim"),
+        ("Umströmte Wand, breite Baugrube: h_m [m]", 1.231, heave.seepage(4, 8, None).mean(8, 2), 1.0, 3, closed),
     ]
     out = []
     for name, want, got, tol, digits, source in cases:

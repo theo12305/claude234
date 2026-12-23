@@ -116,7 +116,7 @@ def _outcome(title: str, result, drawing, inputs: list[tuple[str, str]], units, 
         worst = max(result.checks, key=lambda c: c.mu)
         ok = worst.mu <= 1
         ui.answer(ok, t("Alle Nachweise erfüllt") if ok else t("Nachweis nicht erfüllt"),
-                  f"μ = {num(worst.mu) if worst.mu < 90 else '> 1'} · {worst.name}", warn=open_values)
+                  f"μ {'= ' + num(worst.mu) if worst.mu < 90 else '> 1'} · {worst.name}", warn=open_values)
     else:  # a calculation without a limit state: its main result
         ui.answer(True, result.lead, result.answer, warn=open_values)
     if open_values:
@@ -521,4 +521,7 @@ def verification_page() -> None:
         t("Bohrpfahl: Erfahrungswerte der EA-Pfähle, axialer Druck."),
         t("Teilsicherheitsbeiwerte: DIN 1054:2010-12, Tabellen A 2.1 bis A 2.3. Spätere Änderungen prüfen."),
         t("Auftrieb: DIN 1054, Grenzzustand UPL."),
-        t("Nicht enthalten: Baugrubenverbau und Anker, hydraulischer Grundbruch, Erdbeben, Pfahlgruppen, Zeitsetzung."))))
+        t("Hydraulischer Grundbruch: ebene Strömung mit finiten Volumen, Grundbruchkörper nach Terzaghi, Beiwerte nach DIN 1054/A2."),
+        t("Wasserhaltung: Dupuit/Thiem, Sichardt, Weyrauch, Brunnengruppe nach Forchheimer."),
+        t("Versickerung: DWA-A 138 (2005) und DWA-A 138-1 (2024); die neue Ausgabe ist nur aus veröffentlichten Bemessungen bekannt."),
+        t("Nicht enthalten: Baugrubenverbau und Anker, Erdbeben, Pfahlgruppen, Zeitsetzung."))))

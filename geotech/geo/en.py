@@ -388,8 +388,6 @@ EN = {
         "Bored pile: empirical values of the EA-Pfähle, axial compression.",
     "Teilsicherheitsbeiwerte: DIN 1054:2010-12, Tabellen A 2.1 bis A 2.3. Spätere Änderungen prüfen.":
         "Partial factors: DIN 1054:2010-12, tables A 2.1 to A 2.3. Check later amendments.",
-    "Nicht enthalten: Baugrubenverbau und Anker, hydraulischer Grundbruch, Erdbeben, Pfahlgruppen, Zeitsetzung.":
-        "Not included: excavation support and anchors, hydraulic heave, earthquake, pile groups, settlement over time.",
     "Bodengruppe DIN 18196": "Soil group DIN 18196",
     "Laborprobe": "Laboratory sample",
     "Siebdurchgänge und Zustandsgrenzen eingeben: Die App bestimmt Bodengruppe, Ungleichförmigkeit, Konsistenz und Durchlässigkeit.":
