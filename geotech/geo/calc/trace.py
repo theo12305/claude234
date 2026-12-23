@@ -10,12 +10,29 @@ NORMS = "DIN EN 1997-1:2014-03 mit NA, DIN 1054"
 WATER = 10.0  # kN/m³
 
 # DIN 1054:2010-12, tables A 2.1 to A 2.3 (values as printed in Ziegler, Geotechnische Nachweise, tables 1-5 to 1-7)
+# uplift (UPL) and hydraulic heave (HYD, favourable and unfavourable subsoil): DIN 1054/A2, as printed in Möller, Geotechnik
+_U = dict(u_dst=1.05, u_stb=.95)
 FACTORS = {
     #        GEO-2 actions        EQU                         GEO-3              resistances
-    "BS-P": dict(g=1.35, q=1.50, e0=1.20, g_dst=1.10, g_stb=.90, q_dst=1.50, q3=1.30, m=1.25, rv=1.40, rh=1.10, pile=1.40),
-    "BS-T": dict(g=1.20, q=1.30, e0=1.10, g_dst=1.05, g_stb=.90, q_dst=1.25, q3=1.20, m=1.15, rv=1.30, rh=1.10, pile=1.40),
-    "BS-A": dict(g=1.10, q=1.10, e0=1.00, g_dst=1.00, g_stb=.95, q_dst=1.00, q3=1.00, m=1.10, rv=1.20, rh=1.10, pile=1.40),
+    "BS-P": dict(g=1.35, q=1.50, e0=1.20, g_dst=1.10, g_stb=.90, q_dst=1.50, q3=1.30, m=1.25, rv=1.40, rh=1.10, pile=1.40,
+                 **_U, uq_dst=1.50, h_fav=1.45, h_unf=1.90),
+    "BS-T": dict(g=1.20, q=1.30, e0=1.10, g_dst=1.05, g_stb=.90, q_dst=1.25, q3=1.20, m=1.15, rv=1.30, rh=1.10, pile=1.40,
+                 **_U, uq_dst=1.30, h_fav=1.45, h_unf=1.90),
+    "BS-A": dict(g=1.10, q=1.10, e0=1.00, g_dst=1.00, g_stb=.95, q_dst=1.00, q3=1.00, m=1.10, rv=1.20, rh=1.10, pile=1.40,
+                 u_dst=1.00, u_stb=.95, uq_dst=1.00, h_fav=1.25, h_unf=1.45),
 }
+
+# how far a calculation is compared with published numbers; shown on the page and in the PDF
+CONTROL = {
+    "footing": "DIN 4017 Beiblatt 1", "slope": "ACADS 1(a), Taylor 1937", "wall": "", "pile": "", "uplift": "",
+    "proctor": "HTW Dresden, Proctorversuch Auelehm",
+}
+
+
+def control(name: str) -> str:
+    source = CONTROL.get(name, "")
+    return t("Mit veröffentlichtem Beispiel geprüft: {source}.", source=source) if source else \
+        t("Nur eigene Kontrolle: Für dieses Modul ist kein veröffentlichtes Zahlenbeispiel verglichen.")
 
 
 class Refusal(ValueError):

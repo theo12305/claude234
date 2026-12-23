@@ -9,14 +9,15 @@ Only `page/` uses Streamlit. One ground model (`ground.py`) feeds sections, 3D a
 | `soils.py` | short forms (`fS,u'`), reading them from words, proposed soil group |
 | `params.py` | table of typical soil parameters with source |
 | `lab.py` | grading, Atterberg limits, soil group DIN 18196, permeability, density from probing |
+| `trials.py` | laboratory trials (shear, Proctor, oedometer, density, …) with all steps |
 | `tables.py` | import from CSV, Excel and text; every unusable row is reported |
 | `ground.py` | matching layers to units, triangulated model, sections, columns, volumes |
 | `report.py` | PDF reports |
 | `benchmarks.py` | examples with known solutions, shown on the page "Prüfung" |
 | `example.py` | example project with invented data |
-| `calc/` | `trace.py` (soil column, partial factors, calculation steps), `footing.py`, `slope.py`, `wall.py`, `pile.py` |
-| `draw/` | `scene.py` (a sheet in paper mm -> SVG, PDF, DXF), `signature.py`, `sheets.py` (profile, section, site plan, legend), `calc_sheets.py`, `curves.py`, `view3d.py` |
-| `page/` | `shell.py` (frame, start, menu), `survey.py`, `units.py`, `model.py` (sections, 3D), `lab.py`, `calc.py`, `ui.py` (shared parts) |
+| `calc/` | `trace.py` (soil column, partial factors, calculation steps), `footing.py`, `slope.py`, `wall.py`, `pile.py`, `uplift.py` |
+| `draw/` | `scene.py` (a sheet in paper mm -> SVG, PDF, DXF), `signature.py`, `sheets.py` (profile, section, site plan, legend), `calc_sheets.py`, `curves.py`, `plot.py` (chart frame), `lab_sheets.py`, `pit_sheets.py`, `view3d.py` |
+| `page/` | `shell.py` (frame, start, menu), `survey.py`, `units.py`, `model.py` (sections, 3D), `lab.py`, `trials.py`, `calc.py`, `pit.py` (excavation), `ui.py` (shared parts) |
 
 Rules: a calculation with missing data raises `Refusal` with the reason, it never guesses. Heights are m NHN, depths m below
 ground, stresses kN/m², stiffness MN/m². A drawing or value on the page must come from the same function as in the PDF.

@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import math
 
-from geo.calc import footing, slope, wall
+from geo import trials
+from geo.calc import footing, slope, uplift, wall
 from geo.calc.trace import Soil, stress
 from geo.i18n import t
 
@@ -33,6 +34,10 @@ def _taylor(beta: float) -> float:
     return 40 / (20 * 10) * slope.utilisation(m, c, s, 1.0, 240)
 
 
+def _proctor() -> tuple[float, float]:
+    return trials.proctor([[10.12, 1.650, None], [12.96, 1.757, None], [15.46, 1.806, None], [18.69, 1.734, None], [24.81, 1.561, None]]).figure["opt"]
+
+
 def run() -> list[dict]:
     closed = t("geschlossene Lösung")
     cases = [
@@ -47,6 +52,9 @@ def run() -> list[dict]:
         ("Böschung ACADS 1(a), Bishop: η", .987, _acads(), 1.0, 3, "ACADS / Rocscience RS2 Verification"),
         ("Böschung φ = 0, β = 60°: c/(γ·H·η)", .191, _taylor(60), 1.0, 3, "Taylor 1937"),
         ("Böschung φ = 0, β = 75°: c/(γ·H·η)", .219, _taylor(75), 1.0, 3, "Taylor 1937"),
+        ("Proctorversuch: w_Pr [%]", 15.33, _proctor()[0], 1.0, 2, "HTW Dresden, Auelehm"),
+        ("Proctorversuch: ρ_Pr [g/cm³]", 1.806, _proctor()[1], .2, 3, "HTW Dresden, Auelehm"),
+        ("Auftrieb eines Kellers, britische Beiwerte: μ", 1.0, uplift.balance(9.81 * 4.5 * 18, 958 + 7.8 / .9, 1.1, .9), 1.0, 3, "Decoding Eurocode 7, 7.4"),
     ]
     out = []
     for name, want, got, tol, digits, source in cases:

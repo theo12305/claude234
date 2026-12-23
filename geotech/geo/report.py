@@ -85,8 +85,8 @@ class Pages:
             self.y += h
 
 
-def calculation(p: Project, title: str, inputs: list[tuple[str, str]], result, drawing: Scene, source: str,
-                table_values: bool) -> list[Scene]:
+def calculation(p: Project, title: str, inputs: list[tuple[str, str]], result, drawing: Scene | None, source: str,
+                table_values: bool, control: str = "") -> list[Scene]:
     """The pages of one calculation."""
     pg = Pages(p, title)
     pg.head(title, 4.2)
@@ -94,19 +94,25 @@ def calculation(p: Project, title: str, inputs: list[tuple[str, str]], result, d
     if table_values:
         pg.para(t("Achtung: Die Rechnung verwendet unbestätigte Kennwerte (Tabellenwerte). Sie sind durch Versuche oder "
                   "örtliche Erfahrung zu bestätigen."), 2.4, BAD)
-    pg.drawing(drawing)
-    pg.head(t("Nachweise"))
-    pg.table([t("Nachweis"), "μ = E/R", "", t("Bemerkung")],
-             [[c.name, num(c.mu, 2) if c.mu < 90 else "> 1", t("erfüllt") if c.ok else t("nicht erfüllt"), c.detail]
-              for c in result.checks], [66, 20, 26, 64], [OK if c.ok else BAD for c in result.checks])
+    if drawing is not None:
+        pg.drawing(drawing)
+    if getattr(result, "values", None):
+        pg.head(t("Ergebnis"))
+        pg.table([t("Größe"), t("Wert")], [[a, b] for a, b in result.values], [90, 86])
+    if result.checks:
+        pg.head(t("Nachweise"))
+        pg.table([t("Nachweis"), "μ = E/R", "", t("Bemerkung")],
+                 [[c.name, num(c.mu, 2) if c.mu < 90 else "> 1", t("erfüllt") if c.ok else t("nicht erfüllt"), c.detail]
+                  for c in result.checks], [66, 20, 26, 64], [OK if c.ok else BAD for c in result.checks])
     if inputs:
         pg.head(t("Eingaben"))
         pg.table([t("Größe"), t("Wert")], [[a, b] for a, b in inputs], [90, 86])
     pg.head(t("Rechengang"))
     pg.steps(result.trace)
-    if result.notes:
+    notes = [*result.notes, *([control] if control else [])]
+    if notes:
         pg.head(t("Hinweise"))
-        for n in result.notes:
+        for n in notes:
             pg.para("• " + n)
     return pg.pages
 

@@ -4,10 +4,11 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from geo import lab, soils
+from geo import lab, soils, trials
 from geo.draw import curves
 from geo.i18n import num, t
 from geo.model import LabTest, new_id
+from geo.page import trials as trials_page
 from geo.page import ui
 from geo.page.survey import _num
 
@@ -22,6 +23,11 @@ def _add() -> None:
 
 
 def page() -> None:
+    names = {"grading": t("Körnung, Zustandsgrenzen"), **{k: t(v[0]) for k, v in trials.KINDS.items()}}
+    kind = st.pills(t("Versuchsart"), list(names), format_func=names.get, default="grading", required=True, key="labkind", label_visibility="collapsed")
+    if kind != "grading":
+        trials_page.page(kind)
+        return
     p = ui.project()
     k = f"{ui.gen()}.lab"
     with st.container(horizontal=True, vertical_alignment="center"):

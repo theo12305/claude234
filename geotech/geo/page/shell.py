@@ -7,7 +7,7 @@ from geo import example, i18n, report
 from geo.draw import scene
 from geo.i18n import t
 from geo.model import Project, ProjectError, check, from_json, to_json
-from geo.page import calc, lab, model, survey, ui, units
+from geo.page import calc, lab, model, pit, survey, ui, units
 
 
 def bar():
@@ -118,6 +118,18 @@ def tabs(key: str, items: list[tuple[str, object]]) -> None:
                 fn()
 
 
+def _modules(group: int, items: list[tuple[str, object]]) -> None:
+    """The modules of one group; only the chosen one is computed."""
+    names = [name for name, _ in items]
+    pick = names[0]
+    if len(items) > 1:
+        k = f"module.{group}.{i18n.language()}"
+        if st.session_state.get(k) not in names:
+            st.session_state[k] = names[0]
+        pick = st.pills(t("Modul"), names, key=k, required=True, label_visibility="collapsed")
+    dict(items)[pick]()
+
+
 def main() -> None:
     ui.css()
     mode, menu = bar()
@@ -136,6 +148,9 @@ def main() -> None:
                 for f in found:
                     (st.error if f.level == "bad" else st.warning)(f"**{f.where}** · {f.text}")
     else:
-        tabs("calc", [(t("Flachgründung"), calc.footing_page), (t("Böschung"), calc.slope_page), (t("Stützwand"), calc.wall_page),
-                      (t("Bohrpfahl"), calc.pile_page), (t("Prüfung"), calc.verification_page)])
+        tabs("calc", [(name, lambda items=items, i=i: _modules(i, items)) for i, (name, items) in enumerate((
+            (t("Gründung"), [(t("Flachgründung"), calc.footing_page), (t("Bohrpfahl"), calc.pile_page)]),
+            (t("Baugrube"), [(t("Auftrieb"), pit.uplift_page)]),
+            (t("Böschung & Stützwand"), [(t("Böschung"), calc.slope_page), (t("Stützwand"), calc.wall_page)]),
+            (t("Prüfung"), [(t("Prüfung"), calc.verification_page)])))])
     menu_content(menu)

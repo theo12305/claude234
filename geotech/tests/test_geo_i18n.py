@@ -7,7 +7,8 @@ import geo
 from geo import lab, model, params, soils
 from geo.calc import pile
 from geo.draw import sheets
-from geo.en import EN
+from geo import en, en_modules, trials
+from geo.i18n import EN
 
 ROOT = pathlib.Path(geo.__file__).parent
 
@@ -30,6 +31,9 @@ def _data() -> set[str]:
     for d in (model.HOLE_KINDS, model.WATER_KINDS, model.WATER_STATUS, model.SAMPLE_KINDS):
         out |= set(d.values())
     out |= {lab.density_name(v) for v in (.1, .3, .5, .7, .9)} | {r["name"] for r in benchmarks.run()} | {"Ton", "Schluff", "Sand", "Kies"}
+    out |= {name for name, _ in trials.KINDS.values()}
+    for spec in trials.SPECS.values():  # labels that are not only symbols
+        out |= {label for _, label, _ in spec.columns if label[0] not in "wρστ"} | {label for _, label, *_ in spec.singles}
     return out - {""}
 
 
@@ -37,6 +41,10 @@ def test_translations():
     want = _used() | _data()
     assert not sorted(want - set(EN)), "missing in en.py"
     assert not sorted(set(EN) - want), "not used any more"
+
+
+def test_no_text_twice():
+    assert not set(en.EN) & set(en_modules.EN)
 
 
 def test_placeholders():

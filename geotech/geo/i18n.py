@@ -1,4 +1,4 @@
-"""Languages. The German text is the key: ``t("Bohrung")``. English texts are in ``en.py``; a text without an entry
+"""Languages. The German text is the key: ``t("Bohrung")``. English texts are in ``en.py`` and ``en_modules.py``; a text without an entry
 stays German. Values are keywords and get the number format of the language: ``t("{x:.2f} m", x=1.5)`` -> "1,50 m".
 """
 from __future__ import annotations
@@ -6,7 +6,10 @@ from __future__ import annotations
 import contextvars
 import string
 
-from geo.en import EN
+from geo.en import EN as _BASE
+from geo.en_modules import EN as _MODULES
+
+EN = {**_BASE, **_MODULES}
 
 LANGUAGES = {"de": "Deutsch", "en": "English"}
 _current: contextvars.ContextVar[str] = contextvars.ContextVar("geo_language", default="de")

@@ -32,6 +32,8 @@ shallow foundations, slopes, retaining walls and bored piles with them. German a
 | Slope | Bishop, DIN 4084, GEO-3 | circles only |
 | Earth pressure | Coulomb/Müller-Breslau, DIN 4085 | active only |
 | Bored pile | empirical values of the EA-Pfähle | single pile, axial compression |
+| Uplift | DIN 1054, limit state UPL, factors after amendment A2 as printed in Möller | wall friction optional |
+| Laboratory trials | DIN EN ISO 17892 series, DIN 18127, DIN 18128 | standards not at hand, evaluation from first principles |
 
 Not included: excavation support and anchors, hydraulic heave, earthquake, pile groups, concrete design.
 The page "Prüfung" compares the calculations with published solutions every time it is opened.

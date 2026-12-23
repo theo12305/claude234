@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from geo import ground
-from geo.model import Hole, LabTest, Layer, Project, Sample, Section, Water
+from geo.model import Hole, LabTest, Layer, Project, Sample, Section, Trial, Water
 
 
 def project() -> Project:
@@ -44,4 +44,9 @@ def project() -> Project:
     p.sections = [Section("q1", "A–A'", ["h1", "h5", "h3"], 5), Section("q2", "B–B'", ["h1", "h2"], 5)]
     p.lab = [LabTest("l1", "P1", "h1", 2.2, [[.002, 2], [.0063, 4], [.02, 6], [.063, 11], [.125, 48], [.25, 93], [.5, 99], [1, 100]], None, 21, 18.5),
              LabTest("l2", "SP1", "h1", 5.2, [], 19, 31, 16)]
+    p.trials = [Trial("v1", "SP1 Scherversuch", "shear", "h1", 5.2, {"rows": [[50.0, 34.0, 29.0], [100.0, 60.0, 53.0], [200.0, 111.0, 98.0]]}),
+                Trial("v2", "SP1 Kompression", "oedometer", "h1", 5.2, {"rows": [[0.0, 0.0], [25.0, .16], [50.0, .29], [100.0, .50], [200.0, .79], [400.0, 1.16],
+                                                                                  [100.0, 1.08]], "h0": 20.0, "s0": 50.0, "s1": 150.0}),
+                Trial("v3", "P1 Proctor", "proctor", "h1", 2.2, {"rows": [[6.1, 1.71, None], [8.0, 1.77, None], [10.2, 1.83, None], [12.1, 1.81, None], [14.3, 1.74, None]],
+                                                                 "rho_s": 2.65})]
     return p

@@ -9,7 +9,7 @@ import streamlit as st
 
 from geo import ground, i18n, report
 from geo.calc import footing, pile, slope, wall
-from geo.calc.trace import FACTORS, NORMS, Refusal, Soil, soils_of
+from geo.calc.trace import FACTORS, NORMS, Refusal, Soil, control, soils_of
 from geo.draw import calc_sheets, scene
 from geo.i18n import num, t
 from geo.page import ui
@@ -111,26 +111,31 @@ def _need(*values) -> bool:
 def _outcome(title: str, result, drawing, inputs: list[tuple[str, str]], units, source: str, name: str, extra=None,
              table_values: bool | None = None) -> None:
     """Answer, checks, drawing, steps, notes and the PDF."""
-    worst = max(result.checks, key=lambda c: c.mu)
-    ok = worst.mu <= 1
     open_values = any(not u.confirmed for u in units) if table_values is None else table_values
-    ui.answer(ok, t("Alle Nachweise erfüllt") if ok else t("Nachweis nicht erfüllt"),
-              f"μ = {num(worst.mu) if worst.mu < 90 else '> 1'} · {worst.name}", warn=open_values)
+    if result.checks:
+        worst = max(result.checks, key=lambda c: c.mu)
+        ok = worst.mu <= 1
+        ui.answer(ok, t("Alle Nachweise erfüllt") if ok else t("Nachweis nicht erfüllt"),
+                  f"μ = {num(worst.mu) if worst.mu < 90 else '> 1'} · {worst.name}", warn=open_values)
+    else:  # a calculation without a limit state: its main result
+        ui.answer(True, result.lead, result.answer, warn=open_values)
     if open_values:
         st.warning(t("Gerechnet mit unbestätigten Kennwerten (Tabellenwerte). Vor der Verwendung unter „Schichten & Kennwerte“ prüfen und "
                      "bestätigen."))
     if extra:
         extra()
-    ui.checks(result.checks)
+    if result.checks:
+        ui.checks(result.checks)
     ui.show(drawing)
     p, lang = ui.project(), i18n.language()
-    pages = report.calculation(p, title, inputs, result, drawing, source, open_values)
+    pages = report.calculation(p, title, inputs, result, drawing, source, open_values, control(name))
     with st.container(horizontal=True):
         st.download_button(t("Berechnung als PDF"), lambda: scene.pdf(pages, title), f"{ui.filename(title)}.pdf", "application/pdf",
                            key=f"{ui.gen()}.{name}.pdf", type="primary", icon=":material/picture_as_pdf:", on_click="ignore")
     st.session_state.setdefault("reports", {})[name] = (st.session_state.gen, lang, pages)
     for n in result.notes:
         st.caption("• " + n)
+    st.caption(":material/fact_check: " + control(name))
     with st.expander(t("Rechengang mit allen Zwischenwerten"), expanded=False):
         ui.steps(result.trace)
 
@@ -515,4 +520,5 @@ def verification_page() -> None:
         t("Erddruck: aktiv nach Coulomb/Müller-Breslau, Mindesterddruck, DIN 4085. Kein Erdwiderstand."),
         t("Bohrpfahl: Erfahrungswerte der EA-Pfähle, axialer Druck."),
         t("Teilsicherheitsbeiwerte: DIN 1054:2010-12, Tabellen A 2.1 bis A 2.3. Spätere Änderungen prüfen."),
+        t("Auftrieb: DIN 1054, Grenzzustand UPL."),
         t("Nicht enthalten: Baugrubenverbau und Anker, hydraulischer Grundbruch, Erdbeben, Pfahlgruppen, Zeitsetzung."))))

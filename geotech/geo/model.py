@@ -154,6 +154,17 @@ class LabTest:
 
 
 @dataclass
+class Trial:
+    """A further laboratory or field trial; ``data`` holds its input as trials.py reads it."""
+    id: str
+    name: str
+    kind: str
+    hole: str = ""
+    depth: float | None = None
+    data: dict = field(default_factory=dict)
+
+
+@dataclass
 class Project:
     name: str = ""
     number: str = ""
@@ -165,6 +176,7 @@ class Project:
     units: list[Unit] = field(default_factory=list)  # from top to bottom
     sections: list[Section] = field(default_factory=list)
     lab: list[LabTest] = field(default_factory=list)
+    trials: list[Trial] = field(default_factory=list)
     calc: dict = field(default_factory=dict)  # inputs of the calculations by kind
 
     def hole(self, hole_id: str) -> Hole | None:
@@ -194,8 +206,19 @@ def to_json(p: Project) -> str:
                       allow_nan=False)
 
 
-_LISTS = {"holes": Hole, "units": Unit, "sections": Section, "lab": LabTest, "layers": Layer, "water": Water,
+_LISTS = {"holes": Hole, "units": Unit, "sections": Section, "lab": LabTest, "trials": Trial, "layers": Layer, "water": Water,
           "samples": Sample}
+
+
+def _plain(value, depth: int = 0) -> bool:
+    """A dictionary of names to numbers, texts and lists of them, as the pages store it."""
+    if depth == 0 and not isinstance(value, dict):
+        return False
+    if isinstance(value, dict):
+        return depth < 6 and all(_plain(v, depth + 1) for v in value.values())
+    if isinstance(value, list):
+        return depth < 6 and all(_plain(v, depth + 1) for v in value)
+    return value is None or isinstance(value, (str, bool)) or isinstance(value, (int, float)) and math.isfinite(value)
 
 
 def _build(cls, data: dict):
@@ -213,7 +236,8 @@ def _build(cls, data: dict):
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
                 raise ProjectError(t("Ungültige Zahl in der Projektdatei: {key}", key=key))
             value = float(value)
-        if kind == "str" and not isinstance(value, str) or kind.startswith("list") and not isinstance(value, list):
+        if kind == "str" and not isinstance(value, str) or kind.startswith("list") and not isinstance(value, list) \
+                or kind == "dict" and not _plain(value):
             raise ProjectError(t("Die Projektdatei ist beschädigt."))
         args[key] = value
     try:

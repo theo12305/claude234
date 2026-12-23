@@ -4,6 +4,7 @@ import pathlib
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from geo import benchmarks
 from geo.calc import footing
 from geo.calc.footing import Loads
 from geo.calc.trace import soils_of
@@ -13,8 +14,24 @@ from geo.i18n import num
 APP = str(pathlib.Path(__file__).resolve().parents[1] / "app.py")
 GROUND = {"de": ["Aufschlüsse", "Schichten & Kennwerte", "Schnitte", "3D-Modell", "Labor"],
           "en": ["Explorations", "Layers & parameters", "Sections", "3D model", "Laboratory"]}
-CALC = {"de": ["Flachgründung", "Böschung", "Stützwand", "Bohrpfahl", "Prüfung"],
-        "en": ["Shallow foundation", "Slope", "Retaining wall", "Bored pile", "Validation"]}
+CALC = {"de": [("Gründung", ["Flachgründung", "Bohrpfahl"]), ("Baugrube", ["Auftrieb"]), ("Böschung & Stützwand", ["Böschung", "Stützwand"]),
+               ("Prüfung", ["Prüfung"])],
+        "en": [("Foundation", ["Shallow foundation", "Bored pile"]), ("Excavation", ["Uplift"]), ("Slope & retaining wall", ["Slope", "Retaining wall"]),
+               ("Validation", ["Validation"])]}
+
+
+def _places(lang):
+    """(mode, tab, session state key of the module, module) of every page."""
+    return [("ground", name, "", "") for name in GROUND[lang]] + [
+        ("calc", tab, f"module.{i}.{lang}" if len(mods) > 1 else "", mod) for i, (tab, mods) in enumerate(CALC[lang]) for mod in mods]
+
+
+def _go(at, place, lang="de"):
+    mode, tab, key, module = place
+    at.session_state["mode"], at.session_state[f"{mode}.{lang}"] = mode, tab
+    if key:
+        at.session_state[key] = module
+    return _run(at)
 
 
 def _run(at):
@@ -41,23 +58,17 @@ def _html(at):
 @pytest.mark.parametrize("lang", ["de", "en"])
 def test_every_page(lang):
     at = _open(lang)
-    for mode, names in (("ground", GROUND[lang]), ("calc", CALC[lang])):
-        at.session_state["mode"] = mode
-        for name in names:
-            at.session_state[f"{mode}.{lang}"] = name
-            _run(at)
-            assert next(tab for tab in at.tabs if tab.label == name).children, name
-            assert not at.error, [e.value for e in at.error]
-    assert "11 " in _html(at)
+    for place in _places(lang):
+        _go(at, place, lang)
+        assert next(tab for tab in at.tabs if tab.label == place[1]).children, place
+        assert not at.error, [e.value for e in at.error]
+    assert f"{len(benchmarks.run())} " in _html(at)
 
 
 def test_empty_project():
     at = _button(_run(AppTest.from_file(APP, default_timeout=90)), "add")
-    for mode, names in (("ground", GROUND["de"]), ("calc", CALC["de"])):
-        at.session_state["mode"] = mode
-        for name in names:
-            at.session_state[f"{mode}.de"] = name
-            _run(at)
+    for place in _places("de"):
+        _go(at, place)
 
 
 def test_footing_page_shows_the_calculated_value():
@@ -84,11 +95,9 @@ def test_inputs_reach_the_calculation_and_stay():
     assert at.session_state["project"].calc["footing"]["b"] == 3.0
 
 
-@pytest.mark.parametrize("name", CALC["de"][:4])
-def test_cleared_fields_do_not_break_a_page(name):
-    at = _open()
-    at.session_state["mode"], at.session_state["calc.de"] = "calc", name
-    _run(at)
+@pytest.mark.parametrize("place", [v for v in _places("de") if v[0] == "calc" and v[1] != "Prüfung"], ids=lambda v: v[3])
+def test_cleared_fields_do_not_break_a_page(place):
+    at = _go(_open(), place)
     for i in range(len(at.number_input)):
         field = at.number_input[i]
         old, key = field.value, field.key
@@ -99,8 +108,37 @@ def test_cleared_fields_do_not_break_a_page(name):
 
 
 def test_slope_search():
-    at = _open()
-    at.session_state["mode"], at.session_state["calc.de"] = "calc", "Böschung"
-    _run(at)
+    at = _go(_open(), next(v for v in _places("de") if v[3] == "Böschung"))
     _button(at, "calculate")
     assert "Geländebruch" in _html(at)
+
+
+@pytest.mark.parametrize("lang", ["de", "en"])
+def test_laboratory_trials(lang):
+    from geo import trials
+    from geo.model import Trial
+    at = _open(lang)
+    p = at.session_state["project"]
+    p.trials = [Trial(f"v{i}", k, k, "h1", 2.2, data) for i, (k, data) in enumerate(TRIALS.items())]
+    place = ("ground", GROUND[lang][4], "", "")
+    for kind in trials.KINDS:
+        at.session_state["labkind"] = kind
+        _go(at, place, lang)
+        assert "class='answer'" in _html(at), kind
+        assert not at.error
+    at.session_state["labkind"] = "shear"
+    _go(at, place, lang)
+    unit = p.unit(next(la for la in p.holes[0].layers if la.bottom > 2.2).unit)
+    at.session_state[f"ground.{lang}"] = place[1]
+    _button(at, "input")
+    assert (unit.phi, unit.c, unit.confirmed) == (32.4, 8.5, False)
+
+
+TRIALS = {
+    "shear": {"rows": [[50, 41, 30], [100, 71, 55], [200, 136, 110]]},
+    "proctor": {"rows": [[8, 1.78, None], [10, 1.86, None], [12, 1.91, None], [14, 1.88, None], [16, 1.80, None]], "field_rho": 1.84},
+    "oedometer": {"rows": [[0, 0], [25, .2], [50, .34], [100, .55], [200, .82], [400, 1.14], [100, 1.08]], "rho_d": 1.6, "rho_s": 2.7},
+    "density": {"volume": 480.0, "mass": 912.0, "w": 14.0, "loose": 1.45, "dense": 1.80},
+    "water": {"rows": [[21.4, 96.2, 84.9]]}, "grain": {"rows": [[40, 60, 152.5, 140]]}, "loi": {"rows": [[20, 35, 34.4]]},
+    "uniaxial": {"rows": [[0, 0], [2, 150], [4, 260], [6, 310], [8, 300]]},
+}
