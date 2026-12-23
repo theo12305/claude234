@@ -202,3 +202,54 @@ def test_data_sources_check_reports_only_new_failures():
     assert [(s, n) for s, n, _ in fixed] == [("NI", "parcel by number")]
     assert "Working again" in cs.changes_report(new, fixed)
     assert cs.known_failures()  # the list in the repository reads
+
+
+# ---------------------------------------------------------------- 2026-12-23: heat pump outlet minimum, sized length
+
+def _coldest(result):
+    bf = result.borefield
+    bf.calculate_temperatures(result.borehole_length)
+    return float(np.min(bf.results.peak_extraction)), float(np.min(bf.results.peak_extraction_inlet))
+
+
+def test_sizing_keeps_the_minimum_heat_pump_outlet_temperature():
+    inputs = office(3, 4)
+    inputs["limits"].values.update(T_min=-3.0, T_min_inlet=-3.0)
+    kept = model.size(inputs)
+    average, inlet = _coldest(kept)
+    assert inlet >= -3.0 - model.LIMIT_TOLERANCE and average >= -3.0 - model.LIMIT_TOLERANCE
+    inputs["limits"].values["T_min_inlet"] = -20.0  # only the average fluid counts
+    free = model.size(inputs)
+    assert _coldest(free)[1] < -3.5 and kept.borehole_length > free.borehole_length * 1.03
+    key = analysis.key_results(kept, {**inputs, "limits": SectionInput("average_fluid", {
+        **inputs["limits"].values, "T_min_inlet": -3.0})})
+    rows = dict((label, value) for label, value, _ in key.rows)
+    assert rows["Length determined by"] == "heating (minimum heat pump outlet temperature)"
+    assert "Lowest heat pump outlet temperature" in rows
+
+
+def test_delta_t_flow_sizing_keeps_the_average_limit():
+    """GHEtool's L2 sizing passes the peak power in W where the flow from a temperature difference expects kW, so
+    its length is too short; the length is corrected on the calculated temperatures."""
+    inputs = model.default_inputs()
+    inputs["flow"] = SectionInput("delta_t", input_registry.get("flow").variant("delta_t").defaults())
+    result = model.size(inputs)
+    average, inlet = _coldest(result)
+    assert average >= inputs["limits"].values["T_min"] - model.LIMIT_TOLERANCE
+    assert inlet >= inputs["limits"].values["T_min_inlet"] - model.LIMIT_TOLERANCE
+    checks_found = titles(checks.result_checks(result, inputs, analysis.key_results(result, inputs)))
+    assert checks_found["Temperature limits"] == checks.FINE
+
+
+def test_reports_show_the_sized_length_not_the_start_value():
+    from ghe_web.downloads import excel, pdf_report
+    inputs = model.default_inputs()
+    result = model.size(inputs)
+    shown = model.as_sized(result, inputs)
+    assert shown["borefield"].values["H"] == pytest.approx(result.borehole_length, abs=0.01)
+    assert inputs["borefield"].values["H"] == 100.0  # the entered start value stays in the project
+    table = excel.inputs_table(shown, sized=True)
+    row = table[table.iloc[:, 1] == "Borehole length (sized)"]
+    assert len(row) == 1 and float(row.iloc[0, 2]) == pytest.approx(result.borehole_length, abs=0.01)
+    blocks = dict(pdf_report._input_rows(shown, sized=True))
+    assert any(label == "Borehole length (sized)" for label, _ in blocks["Borefield"])

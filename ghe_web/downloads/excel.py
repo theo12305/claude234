@@ -29,8 +29,9 @@ def summary_table(result: model.SizingResult, inputs: dict[str, SectionInput], n
     return pd.DataFrame(rows, columns=[t("Group"), t("Item"), t("Value"), t("Note")])
 
 
-def inputs_table(inputs: dict[str, SectionInput]) -> pd.DataFrame:
-    """One row per scalar input. Tables (monthly loads, positions, hourly profiles) get their own sheets."""
+def inputs_table(inputs: dict[str, SectionInput], sized: bool = False) -> pd.DataFrame:
+    """One row per scalar input. Tables (monthly loads, positions, hourly profiles) get their own sheets.
+    ``sized``: the borehole length is the one the sizing found (``model.as_sized``)."""
     rows = []
     for section in input_registry.sections(model.system(inputs)):
         chosen = inputs.get(section.key)
@@ -52,7 +53,8 @@ def inputs_table(inputs: dict[str, SectionInput]) -> pd.DataFrame:
                 value = t("yes") if value else t("no")
             elif isinstance(value, str):
                 value = t(value)
-            rows.append((label, t(p.label), value, t(p.unit)))
+            name = t("Borehole length (sized)") if sized and (section.key, p.key) == ("borefield", "H") else t(p.label)
+            rows.append((label, name, value, t(p.unit)))
     return pd.DataFrame(rows, columns=[t("Section"), t("Input"), t("Value"), t("Unit")])
 
 
@@ -107,9 +109,10 @@ def monthly_temperatures(result: model.SizingResult) -> pd.DataFrame:
 def excel_workbook(result: model.SizingResult, inputs: dict[str, SectionInput], name: str = "",
                    extra: dict[str, pd.DataFrame] | None = None) -> bytes:
     """All results in one workbook: summary, inputs, monthly/yearly/hourly tables and any extra analysis."""
+    shown = model.as_sized(result, inputs)
     sheets: dict[str, tuple[pd.DataFrame, bool]] = {  # name: (table, write the index)
         t("Summary"): (summary_table(result, inputs, name), False),
-        t("Inputs"): (inputs_table(inputs), False),
+        t("Inputs"): (inputs_table(shown, sized=shown is not inputs), False),
     }
     sheets.update({k: (v, True) for k, v in _table_inputs(inputs).items()})
     sheets[t("Monthly temperatures")[:31]] = (monthly_temperatures(result), False)
