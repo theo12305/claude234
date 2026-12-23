@@ -6,6 +6,7 @@ import streamlit as st
 from ghe_web import i18n
 from ghe_web.i18n import t
 from ghe_web.inputs import registry as input_registry
+from ghe_web.page import look
 from ghe_web.page.state import Page
 
 # Input steps, in page order. A section with an unknown group lands in "More inputs", so new
@@ -107,7 +108,10 @@ def next_step_button(page: Page, step: str) -> None:
                       on_click=lambda: st.session_state.update(calc_requested=True))
         else:
             key_ = next(k for k, v in page.steps.items() if v == following)
-            st.button(t("Next: {step}", step=following), icon=":material/arrow_forward:", type="primary",
+            # on the phone a long step name would push the button under Back: "Next" only, the name in the tooltip
+            label = t("Next") if look.is_phone() else t("Next: {step}", step=following)
+            st.button(label, icon=":material/arrow_forward:", type="primary", key=f"forward.{index}",
+                      help=t("Next: {step}", step=following) if look.is_phone() else None,
                       on_click=lambda: st.session_state.update(goto_step=key_))
 
 
@@ -117,6 +121,7 @@ def status_css(page: Page, found_checks: list) -> None:
     the tabs shows how many input steps were opened. Drawn with CSS on the tabs, so the tab labels (which are also
     the ids of the open tab) stay the same."""
     from ghe_web.core import checks
+    from ghe_web.results.cache import up_to_date
     visited = st.session_state.setdefault("visited_steps", {"Site"})
     open_key = step_key(page, st.session_state.get("step") or page.steps["Site"])
     if open_key:
@@ -147,8 +152,10 @@ def status_css(page: Page, found_checks: list) -> None:
         if key in ("results", "analysis") and no_result:
             rules.append(f'{tab}:not([aria-selected="true"]) {{opacity: .5;}}')
         elif key == "check" and found_checks:
+            # the tick only once the result checks ran too (after a calculation of the current inputs)
             kind = "bad" if any(c.level == checks.PROBLEM for c in found_checks) else \
-                "warn" if any(c.level == checks.WARNING for c in found_checks) else "ok"
+                "warn" if any(c.level == checks.WARNING for c in found_checks) else \
+                "ok" if up_to_date(page.current_json) else None
         if kind:
             rules.append(f"{tab} p::after {{{_STATUS[kind]}}}")
     share = done / len(inputs) if inputs else 0

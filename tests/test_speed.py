@@ -98,3 +98,20 @@ def test_result_widgets_keep_their_values_while_the_tab_is_closed():
     at.run()
     assert not at.exception, [e.value for e in at.exception]
     assert at.text_input(key="rep_author").value == "Theo"
+
+
+@pytest.mark.slow
+def test_warm_up_project_is_the_page_start_project():
+    """The warm-up sizes ghe_web/page/default_project.json; it must be what the page sizes first (the cache key).
+    If this fails, rewrite the file:  PYTHONPATH=. python -m tools.default_project"""
+    from ghe_web.page.warmup import DEFAULT_PROJECT
+    from tools.default_project import page_default_project
+    assert page_default_project() == DEFAULT_PROJECT.read_text(encoding="utf-8")
+
+
+def test_quick_trial_check_agrees_with_the_sizing():
+    """The search for the number of boreholes tests each field at the maximum length instead of sizing it."""
+    inputs = model.default_inputs()
+    length = model.size(inputs).borehole_length
+    assert model.fits_at_length(inputs, length * 1.03)
+    assert not model.fits_at_length(inputs, length * 0.97)

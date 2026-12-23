@@ -88,7 +88,7 @@ def render(ctx: Ctx) -> None:
         st.caption(t("Excel workbook, PDF report and the project file, for archiving a design."))
         st.download_button(t("Download zip"),
                            lambda: i18n.call_in(lang, excel.zip_bundle, result, sized_inputs, name, extra, options,
-                                                report_extras),
+                                                report_extras, ctx.project_json()),
                            f"{stem}.zip", "application/zip", icon=":material/folder_zip:", on_click="ignore")
     with c4, st.container(border=True):
         st.markdown(t("**CSV files**"))

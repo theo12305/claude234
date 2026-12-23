@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 from GHEtool import Borefield
 
-from ghe_web.core import gfunctions
+from ghe_web.core import geometry, gfunctions
 from ghe_web.i18n import t
 from ghe_web.inputs import SectionInput
 from ghe_web.inputs import registry as input_registry
@@ -129,6 +129,17 @@ def _load(inputs: dict[str, SectionInput]):
     return load
 
 
+def as_sized(result: "SizingResult", inputs: dict[str, SectionInput]) -> dict[str, SectionInput]:
+    """The inputs with the borehole length the sizing found in place of the start value, for reports and drawings
+    of the result. A check keeps the given length (it is the result)."""
+    if result.sizing_method == "check" or "borefield" not in inputs:
+        return inputs
+    out = dict(inputs)
+    bf = inputs["borefield"]
+    out["borefield"] = SectionInput(bf.variant, {**bf.values, "H": round(float(result.borehole_length), 2)})
+    return out
+
+
 def build_borefield(inputs: dict[str, SectionInput]) -> Borefield:
     errors = validate(inputs)
     if errors:
@@ -217,17 +228,18 @@ def hourly_temperature_table(borefield: Borefield) -> pd.DataFrame:
 
 
 def _with_field(inputs: dict[str, SectionInput], field) -> dict[str, SectionInput]:
-    """The inputs with another borefield: a grid (N_1, N_2) of the rectangular field or the first k positions of the
-    irregular one; the length is sized."""
+    """The inputs with another borefield: a grid (N_1, N_2) of the rectangular field or k of the positions of the
+    irregular one, spread over the whole field (``geometry.spread_order``); the length is sized."""
     out = copy.deepcopy(inputs)
     out["calculation"] = SectionInput("size", {})
     bf = out["borefield"]
     if bf.variant == "rectangular":
         bf.values["N_1"], bf.values["N_2"] = field
     else:
-        bf.values["points"] = tuple(bf.values["points"][:field])
+        keep = sorted(geometry.spread_order(bf.values["points"])[:field])  # in the order they were entered
+        bf.values["points"] = tuple(bf.values["points"][k] for k in keep)
         if bf.values.get("lengths"):
-            bf.values["lengths"] = tuple(bf.values["lengths"][:field])
+            bf.values["lengths"] = tuple(bf.values["lengths"][k] for k in keep)
     return out
 
 
@@ -236,7 +248,7 @@ MAX_SEARCHED = 400  # boreholes: larger fields take minutes to calculate
 
 def field_candidates(inputs: dict[str, SectionInput]) -> list:
     """Fields with more and more boreholes. Rectangular: grids with about the proportions entered (N_1 : N_2),
-    at most 50 per side; irregular: the first 1, 2, ... positions."""
+    at most 50 per side; irregular: 1, 2, ... of the positions, spread over the field."""
     bf = inputs["borefield"].values
     if inputs["borefield"].variant != "rectangular":
         return list(range(1, len(bf["points"]) + 1))
@@ -261,11 +273,19 @@ def resolve_count(inputs: dict[str, SectionInput]) -> dict[str, SectionInput]:
     if quick["load"].values.get("hourly_sizing"):
         quick["load"].values["hourly_sizing"] = False
 
-    def fits(i: int, base) -> bool:
+    def sized_fits(i: int, base) -> bool:
         try:
             return size(_with_field(base, candidates[i])).borehole_length <= h_max
         except Exception:  # e.g. GHEtool finds no length: too few boreholes
             return False
+
+    def fits(i: int, base) -> bool:
+        """Whether the field's required length stays within the maximum: its temperatures at the maximum length
+        are within the limits (one temperature calculation instead of a whole sizing, about ten times faster)."""
+        try:
+            return fits_at_length(_with_field(base, candidates[i]), h_max)
+        except Exception:
+            return sized_fits(i, base)
 
     # galloping search from the field entered: more boreholes until one fits, then halve the gap. Large fields take
     # long to calculate, so the field grows step by step instead of trying the largest one first.
@@ -299,10 +319,27 @@ def resolve_count(inputs: dict[str, SectionInput]) -> dict[str, SectionInput]:
             hi = mid
         else:
             lo = mid + 1
-    while hi < len(candidates) - 1 and inputs["load"].values.get("hourly_sizing") \
-            and not fits(hi, inputs):
-        hi += 1  # the hourly sizing can need a little more than the monthly one
+    # confirmed with a real sizing (and the sizing chosen, e.g. hourly, which can need a little more than the
+    # monthly one); the quick test and GHEtool's sizing can differ at the border by its interpolation tolerance
+    while hi < len(candidates) - 1 and not sized_fits(hi, inputs):
+        hi += 1
     return _with_field(inputs, candidates[hi])
+
+
+def fits_at_length(inputs: dict[str, SectionInput], length: float) -> bool:
+    """Whether the borefield with boreholes of ``length`` keeps the fluid within the temperature limits: one
+    temperature calculation (monthly, with peaks) instead of a whole sizing."""
+    with gfunctions.LOCK:
+        borefield = build_borefield(inputs)
+        gfunctions.reuse(borefield)
+        borefield.calculate_temperatures(length)
+        gfunctions.keep(borefield)
+    return _temperatures_within_limits(borefield, inputs)
+
+
+def _temperatures_within_limits(borefield: Borefield, inputs: dict[str, SectionInput]) -> bool:
+    """The limits of the last temperature calculation, the same as the final sizing keeps (``within_limits``)."""
+    return within_limits(borefield, inputs)
 
 
 def _entered_count(inputs: dict[str, SectionInput]) -> int:
@@ -328,6 +365,84 @@ def size(inputs: dict[str, SectionInput]) -> SizingResult:
     return result
 
 
+LIMIT_TOLERANCE = 0.05  # K: GHEtool's sizing stops within a few hundredths of a kelvin of a limit
+
+
+def inlet_limit(borefield: Borefield, inputs: dict[str, SectionInput]) -> float | None:
+    """The minimum temperature of the fluid leaving the heat pump (= entering the borefield), or None when it does
+    not apply: no such input, or a measured Rb (GHEtool then knows no pipe and flow, so no inlet temperature)."""
+    value = inputs["limits"].values.get("T_min_inlet")
+    if value is None or borefield.borehole.use_constant_Rb:
+        return None
+    return float(value)
+
+
+def _coldest_inlet(borefield: Borefield) -> float | None:
+    """Lowest borefield inlet temperature of the last calculation (monthly peaks or hourly)."""
+    values = _optional(borefield.results, "peak_extraction_inlet")
+    return float(np.min(values)) if len(values) else None
+
+
+def limit_margin(borefield: Borefield, inputs: dict[str, SectionInput]) -> float:
+    """After calculate_temperatures(): the smallest margin in K to the limits (negative = beyond a limit): the
+    average fluid temperature to its minimum and maximum, and the fluid entering the borefield (heat pump outlet) to
+    its minimum."""
+    r = borefield.results
+    limits = inputs["limits"].values
+    if getattr(r, "hourly", False) or not len(_optional(r, "peak_extraction")):
+        low, high = float(np.min(r.Tf)), float(np.max(r.Tf))
+    else:
+        low, high = float(np.min(r.peak_extraction)), float(np.max(r.peak_injection))
+    margin = min(low - limits["T_min"], limits["T_max"] - high)
+    t_inlet = inlet_limit(borefield, inputs)
+    coldest = _coldest_inlet(borefield) if t_inlet is not None else None
+    return margin if coldest is None else min(margin, coldest - t_inlet)
+
+
+def within_limits(borefield: Borefield, inputs: dict[str, SectionInput]) -> bool:
+    """After calculate_temperatures(): True when the average fluid temperature stays within the minimum and maximum
+    and the fluid entering the borefield (heat pump outlet) stays at or above its minimum."""
+    return limit_margin(borefield, inputs) >= -LIMIT_TOLERANCE
+
+
+def _keep_limits(borefield: Borefield, inputs: dict[str, SectionInput], length: float, hourly: bool) -> float:
+    """The shortest length from ``length`` up that keeps every limit, checked on the calculated temperatures.
+
+    GHEtool sizes on one temperature only (average, inlet or outlet), so the minimum heat pump outlet temperature
+    (the fluid entering the borefield) is not part of its sizing. Its sizing also works with a design flow, so with
+    a flow from a temperature difference the calculated temperatures can end up beyond the limit it sized for. So the
+    length GHEtool found is checked, and when a limit is not kept the length is searched on the calculated
+    temperatures (bracket, then secant steps). A longer field lowers the maximum temperatures and raises the minimum
+    ones, so the search goes up only. When no longer field keeps the limits
+    (a temperature gradient can make deep boreholes too warm), GHEtool's length stays."""
+
+    def margin(h: float) -> float:
+        borefield.calculate_temperatures(h, hourly=hourly)
+        return limit_margin(borefield, inputs)
+
+    h0, f0 = length, margin(length)
+    if f0 >= -LIMIT_TOLERANCE:
+        return length
+    h1, f1 = length * 1.2, margin(length * 1.2)
+    while f1 < 0:  # bracket: lengthen until every limit is kept
+        if h1 > 20 * length or f1 < f0 - 1.0:  # nothing gained: leave it to GHEtool's result
+            return length
+        h0, f0, h1 = h1, f1, h1 * 1.5
+        f1 = margin(h1)
+    for _ in range(30):  # secant inside the bracket, halving when a step would leave it
+        h = h1 - f1 * (h1 - h0) / (f1 - f0) if f1 != f0 else (h0 + h1) / 2
+        if not min(h0, h1) < h < max(h0, h1):
+            h = (h0 + h1) / 2
+        f = margin(h)
+        if f < 0:
+            h0, f0 = h, f
+        else:
+            h1, f1 = h, f
+        if f1 <= LIMIT_TOLERANCE / 2 or h1 - h0 < 0.01:
+            break
+    return float(h1)
+
+
 def _size(borefield: Borefield, inputs: dict[str, SectionInput]) -> SizingResult:
     load_values = inputs["load"].values
     is_hourly = getattr(borefield.load, "_hourly", False)
@@ -339,6 +454,7 @@ def _size(borefield: Borefield, inputs: dict[str, SectionInput]) -> SizingResult
         length = borefield.H  # the average when the boreholes have their own lengths
     else:
         length = borefield.size(L4_sizing=True) if hourly_sizing else borefield.size()
+        length = _keep_limits(borefield, inputs, length, hourly_sizing)
     n = borefield.number_of_boreholes
 
     hourly_temps = heat_pump = reynolds = None

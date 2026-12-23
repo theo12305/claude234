@@ -1,0 +1,138 @@
+{
+  "format": 1,
+  "name": "",
+  "sections": {
+    "system": {
+      "variant": "closed",
+      "values": {}
+    },
+    "ground": {
+      "variant": "constant",
+      "values": {
+        "k_s": 2.8,
+        "T_g": 10.0,
+        "volumetric_heat_capacity": 2.2,
+        "layers": {
+          "use": false,
+          "rows": []
+        }
+      }
+    },
+    "aquifer": {
+      "variant": "unconfined",
+      "values": {
+        "water_depth": 5.0,
+        "bottom": 25.0,
+        "kf": 0.001,
+        "porosity": 0.22,
+        "gradient": 2.0,
+        "direction": 90.0,
+        "alpha_l": 5.0,
+        "alpha_t": 0.5
+      }
+    },
+    "water_quality": {
+      "variant": "none",
+      "values": {}
+    },
+    "borefield": {
+      "variant": "rectangular",
+      "values": {
+        "N_1": 10,
+        "N_2": 12,
+        "B_1": 6.0,
+        "B_2": 6.0,
+        "H": 100.0,
+        "D": 0.7,
+        "r_b_mm": 76.0
+      }
+    },
+    "wells": {
+      "variant": "size",
+      "values": {
+        "d_bore_mm": 400.0,
+        "dn_mm": 150.0,
+        "orientation": "Injection downstream",
+        "spacing": 15.0,
+        "well_loss": 1800.0,
+        "reserve": 1.5,
+        "losses_m": 5.0,
+        "pump_efficiency": 0.5,
+        "border": 30.0,
+        "max_distance": 60.0
+      }
+    },
+    "pipe": {
+      "variant": "double_u",
+      "values": {
+        "k_g": 1.6,
+        "r_in_mm": 13.1,
+        "r_out_mm": 16.0,
+        "k_p": 0.42,
+        "D_s_mm": 35.0
+      }
+    },
+    "fluid": {
+      "variant": "antifreeze",
+      "values": {
+        "name": "MPG",
+        "percentage": 25.0
+      }
+    },
+    "flow": {
+      "variant": "constant_per_borehole",
+      "values": {
+        "mfr": 0.6,
+        "series_factor": 1,
+        "pump_efficiency": 35.0,
+        "pump_hours": 4000.0
+      }
+    },
+    "load": {
+      "variant": "annual_building",
+      "values": {
+        "peak_heating_kw": 210.0,
+        "full_load_hours_heating": 1905.0,
+        "heating_profile": "Heating (office, GHEtool example)",
+        "peak_cooling_kw": 80.0,
+        "full_load_hours_cooling": 1875.0,
+        "cooling_profile": "Cooling (office, GHEtool example)",
+        "scop": 4.0,
+        "seer": 20.0,
+        "dhw_mwh": 0.0,
+        "scop_dhw": 3.0,
+        "simulation_period": 50,
+        "peak_extraction_hours": 6.0,
+        "peak_injection_hours": 6.0
+      }
+    },
+    "heat_pump": {
+      "variant": "fixed",
+      "values": {}
+    },
+    "limits": {
+      "variant": "average_fluid",
+      "values": {
+        "T_min": 0.0,
+        "T_max": 17.0,
+        "T_min_inlet": -3.0
+      }
+    },
+    "calculation": {
+      "variant": "size",
+      "values": {}
+    },
+    "well_limits": {
+      "variant": "default",
+      "values": {
+        "spread": 4.0,
+        "t_inj_min": 5.0,
+        "t_inj_max": 20.0,
+        "max_change": 6.0,
+        "drift": 1.0,
+        "plume_limit": 1.0,
+        "freeboard": 1.0
+      }
+    }
+  }
+}

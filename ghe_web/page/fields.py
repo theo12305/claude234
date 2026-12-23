@@ -94,8 +94,12 @@ def field_grid(props: list[Property], values: dict, prefix: str, n_cols: int, wi
         return
     n = 1 if look.is_phone() else n_cols  # on a phone: one field per row
     fits = (165 if wide else 95) // n  # characters that fit on one label line, roughly
-    for start in range(0, len(cells), n):
-        row = cells[start:start + n]
+    sizes = [n] * (len(cells) // n) + ([len(cells) % n] if len(cells) % n else [])
+    if n >= 3 and len(sizes) > 1 and sizes[-1] == 1:  # no lone field in the last row: 3 + 1 becomes 2 + 2
+        sizes[-2:] = [n - 1, 2]
+    start = 0
+    for size in sizes:
+        row = cells[start:start + size]
         two_lines = n > 1 and any(length > fits for length, _, _ in row)
         first = row[0][2].key if row[0][2] is not None else f"lead{start}"
         box = st.container(key=f"frow{'2' if two_lines else '1'}.{prefix}.{first}")
@@ -107,6 +111,7 @@ def field_grid(props: list[Property], values: dict, prefix: str, n_cols: int, wi
                 else:
                     values[prop.key] = widget(prop, values[prop.key], f"{prefix}.{prop.key}")
                     field_help(prop, values[prop.key], values, prefix)
+        start += size
 
 
 def matching_preset(group, now: dict) -> str:
@@ -152,7 +157,9 @@ def monthly_table(props: list[Property], values: dict, key: str) -> dict:
     df = pd.DataFrame({p.key: list(values[p.key]) for p in props}, index=list(i18n.months()))
     st.caption(t("Monthly values. Click a cell to edit; you can paste a column from Excel."))
     edited = st.data_editor(df, key=key, width="stretch", height=35 * 13 + 3, column_config={
-        p.key: st.column_config.NumberColumn(f"{t(p.label)} [{p.unit}]", help=t(p.help) or None) for p in props})
+        # on a phone narrow columns, so all of them fit on the screen (the full title is in the column's tooltip)
+        p.key: st.column_config.NumberColumn(f"{t(p.label)} [{p.unit}]", help=t(p.help) or f"{t(p.label)} [{p.unit}]",
+                                             width="small" if look.is_phone() else None) for p in props})
     return {p.key: [float(x) for x in edited[p.key]] for p in props}
 
 
@@ -183,7 +190,9 @@ def points_input(prop: Property, value, key: str, lengths: tuple | None = None) 
         df[length_col] = list(lengths) if len(lengths) == len(df) else [float("nan")] * len(df)
     df.index = range(1, len(df) + 1)
     with st.expander(t("{label}: {n} boreholes (click to edit the coordinates)", label=t(prop.label), n=len(df))):
-        edited = st.data_editor(df, num_rows="dynamic", height=240, width="stretch", key=f"{key}.table.{upload_id}")
+        # an empty length cell shows "–" (the common length is used), not "None"
+        edited = st.data_editor(df, num_rows="dynamic", height=240, width="stretch", key=f"{key}.table.{upload_id}",
+                                placeholder="–")
         if lengths is not None:
             look.caption(t("Length [m]: optional, one per borehole (e.g. from the shapefile). Used when a given length "
                            "is checked; leave it empty for one common length."))

@@ -2,8 +2,10 @@
 plug-ins in ghe_web/results."""
 from __future__ import annotations
 
+import dataclasses
 import functools
 import html
+from typing import Callable
 
 import streamlit as st
 
@@ -35,14 +37,15 @@ def empty_state(page: Page, action: str) -> None:
             calculation.calculate(page)
 
 
-def searched_field(page: Page, ctx) -> None:
-    """After "Size the number of boreholes": which field was found, and a button that writes it into the Borefield
-    step (the calculation then becomes "Size the borehole length" for that field, with the same result)."""
+def searched_field(page: Page, ctx) -> tuple[str, Callable[[], None] | None]:
+    """After "Size the number of boreholes": which field was found (a line in the answer card), and a button that
+    writes it into the Borefield step (the calculation then becomes "Size the borehole length" for that field, with
+    the same result)."""
     if ctx.sized_json == page.current_json or ctx.current_json != ctx.sized_json:
-        return
+        return "", None
     source = model.from_json(page.current_json)[1]
     if source["calculation"].variant != "size_count":
-        return
+        return "", None
     found = ctx.sized_inputs["borefield"]
     h_max = source["calculation"].values["H_max"]
     if found.variant == "rectangular":
@@ -51,13 +54,15 @@ def searched_field(page: Page, ctx) -> None:
                  "Borefield step still shows {e1} × {e2}).", h=h_max, n1=found.values["N_1"], n2=found.values["N_2"],
                  e1=entered["N_1"], e2=entered["N_2"])
     else:
-        text = t("Number of boreholes sized for at most {h:g} m: the first {n} of the {total} positions.", h=h_max,
+        text = t("Number of boreholes sized for at most {h:g} m: {n} of the {total} positions, spread over the "
+                 "field.", h=h_max,
                  n=len(found.values["points"]), total=len(source["borefield"].values["points"]))
-    with st.container(horizontal=True, vertical_alignment="center", key="searched_field"):
-        st.info(text, icon=":material/grid_view:", width="stretch")
+
+    def button() -> None:
         st.button(t("Use this field"), icon=":material/download:", key="take_searched_field",
                   help=t("Writes the field into the Borefield step and switches the calculation to sizing the "
                          "borehole length."), on_click=take_field, args=(page, ctx.sized_json))
+    return text, button
 
 
 def take_field(page: Page, sized_json: str) -> None:
@@ -117,7 +122,8 @@ def _results_sheet(page: Page, ctx, action: str) -> None:
         if ctx.sized_json != ctx.current_json:
             st.warning(t("The inputs changed since this result was calculated. Press **{action}** to update it.",
                          action=action), icon=":material/update:")
-        searched_field(page, ctx)
+        note, action_button = searched_field(page, ctx)
+        ctx = dataclasses.replace(ctx, field_note=note, field_action=action_button)
         sections = results_registry.sheet_views(ctx)
         shown = [view for view in sections if results_sheet.section_on(view.key)]
         with st.container(horizontal=True, key="sheetbar", gap="small"):

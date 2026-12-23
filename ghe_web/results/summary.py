@@ -4,7 +4,8 @@ from __future__ import annotations
 import streamlit as st
 
 from ghe_web import i18n
-from ghe_web.core import checks
+from ghe_web.charts import result_charts
+from ghe_web.core import checks, model
 from ghe_web.downloads import excel, pdf_report
 from ghe_web.i18n import fmt, t
 from ghe_web.page import look
@@ -36,13 +37,14 @@ def answer_section(ctx: Ctx) -> None:
         ok = True
         lead = t("Answer")
         big = t("{n} boreholes × {length:.1f} m", n=result.number_of_boreholes, length=result.borehole_length)
-        if abs(vals["margin_cold"] - vals["margin_warm"]) < 0.3:
+        heating = vals.get("margin_heating", vals["margin_cold"])  # the closer of the two minimums
+        if abs(heating - vals["margin_warm"]) < 0.3:
             decides = t("heating and cooling need about the same length")
-        elif vals["margin_cold"] < vals["margin_warm"]:
+        elif heating < vals["margin_warm"]:
             decides = t("heating decides the length")
         else:
             decides = t("cooling decides the length")
-        sub = t("{total:,.0f} m drilled · fluid between {lo:.1f} and {hi:.1f} °C over {years} years · {decides} "
+        sub = t("{total:,.0f} m drilled · average fluid between {lo:.1f} and {hi:.1f} °C over {years} years · {decides} "
                 "({method})", total=result.total_length, lo=t_lo, hi=t_hi, years=years, decides=decides,
                 method=t(pdf_report.METHOD[result.sizing_method]))
     n = checks.counts(found_checks)
@@ -50,7 +52,10 @@ def answer_section(ctx: Ctx) -> None:
     if n[checks.WARNING]:
         chip_items.append(("warn", t("{n} warning(s)", n=n[checks.WARNING])))
     chip_items.append(("ok", t("{n} fine", n=n[checks.FINE])))
-    look.answer_card(ok, lead, big, sub, chip_items)
+    look.answer_card(ok, lead, big, sub, chip_items, note=ctx.field_note)
+    if ctx.field_action is not None:
+        with st.container(key="answer_field_action"):
+            ctx.field_action()
 
     def margin_note(margin: float, limit: float) -> str:
         if abs(margin) < 0.05:  # sizing stops within a few hundredths of a kelvin of the limit
@@ -62,13 +67,19 @@ def answer_section(ctx: Ctx) -> None:
          fmt("{x:.1f} m", x=result.borehole_length), t("{n} boreholes", n=result.number_of_boreholes), ""),
         (":material/functions: " + t("Total borehole length"), fmt("{x:,.0f} m", x=result.total_length),
          t("{n} boreholes", n=result.number_of_boreholes), ""),
-        (":material/ac_unit: " + t("Lowest fluid temperature"), fmt("{x:.1f} °C", x=t_lo), margin_note(vals["margin_cold"],
-                                                                                       limits["T_min"]), "cold"),
-        (":material/local_fire_department: " + t("Highest fluid temperature"), fmt("{x:.1f} °C", x=t_hi), margin_note(vals["margin_warm"],
-                                                                                        limits["T_max"]), "warm"),
+        (":material/ac_unit: " + t("Lowest average fluid temperature"), fmt("{x:.1f} °C", x=t_lo),
+         margin_note(vals["margin_cold"], limits["T_min"]), "cold"),
+        (":material/local_fire_department: " + t("Highest average fluid temperature"), fmt("{x:.1f} °C", x=t_hi),
+         margin_note(vals["margin_warm"], limits["T_max"]), "warm"),
         (":material/adjust: " + t("Borehole thermal resistance"), fmt("{x:.3f} m·K/W", x=result.borehole_resistance),
          t("effective Rb"), ""),
     ]
+    shown = 4  # Simple mode shows the first tiles only
+    if "margin_inlet" in vals:  # the heat pump outlet (fluid entering the borefield) has its own minimum
+        items.insert(4, (":material/device_thermostat: " + t("Lowest heat pump outlet temperature"),
+                         fmt("{x:.1f} °C", x=round(vals["t_inlet_min"], 1) + 0.0),
+                         margin_note(vals["margin_inlet"], limits["T_min_inlet"]), "cold"))
+        shown = 5
     if "spf_heating" in vals:
         items.append((":material/bolt: " + t("Seasonal performance factor (SPF), heating"), fmt("{x:.2f}", x=vals["spf_heating"]),
                       t("heat pump electricity {x:,.1f} MWh per year", x=vals.get("electricity_mwh", 0.0)), ""))
@@ -76,7 +87,9 @@ def answer_section(ctx: Ctx) -> None:
         items.append((":material/water_drop: " + t("Pressure drop per borehole"), fmt("{x:.1f} kPa", x=vals["dp_kpa"]),
                       t("{w:,.0f} W electrical", w=vals["pump_electric_w"]), ""))
     if sheet.on("tiles"):
-        look.tiles(items if ui_mode == "expert" else items[:4])
+        look.tiles(items if ui_mode == "expert" else items[:shown])
+    if sheet.on("field_plan"):
+        field_plan(ctx)
     if sheet.on("key_table"):
         key_results_table(key)
     if sheet.on("warnings"):
@@ -96,6 +109,23 @@ def answer_section(ctx: Ctx) -> None:
                            icon=":material/table_view:", on_click="ignore")
         st.download_button(t("Save project"), lambda: project_json().encode(),
                            f"{stem}.json", "application/json", icon=":material/save:", key="quick_save", on_click="ignore")
+
+
+def field_plan(ctx: Ctx) -> None:
+    """A small top view of the field that was sized, so the answer shows which boreholes it is about (in Simple mode
+    the Borefield map is not on the sheet). When the number of boreholes was sized on an irregular field, the
+    positions that are not used are drawn grey."""
+    found = ctx.sized_inputs.get("borefield")
+    if found is None or model.system(ctx.sized_inputs) != "closed":
+        return
+    used = result_charts.field_positions(found.values, found.variant)
+    entered = ctx.inputs.get("borefield")
+    available = None
+    if entered is not None and entered.variant == found.variant == "custom" and \
+            len(entered.values["points"]) > len(used):
+        available = result_charts.field_positions(entered.values, "custom")
+    with st.container(key="answer_field_plan", width="content"):
+        look.show_chart(result_charts.field_plan(used, available, ctx.result.borehole_length), width="content")
 
 
 def key_results_table(key) -> None:

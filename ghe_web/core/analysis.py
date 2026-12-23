@@ -9,9 +9,10 @@ from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
+from GHEtool import Borefield
 
 from ghe_web import i18n
-from ghe_web.core import model
+from ghe_web.core import gfunctions, model
 from ghe_web.i18n import fmt, t
 from ghe_web.inputs import SectionInput
 from ghe_web.inputs import registry as input_registry
@@ -52,9 +53,10 @@ def key_results(result: model.SizingResult, inputs: dict[str, SectionInput]) -> 
     limits = inputs["limits"].values
     rows, groups, warns, vals = [], [], [], {}
 
-    def add(group: str, label: str, value: str, note: str = "") -> None:
-        groups.append(group)
-        rows.append((label, value, note))
+    def add(group: str, label: str, value: str, note: str = "", at: int | None = None) -> None:
+        at = len(rows) if at is None else at
+        groups.insert(at, group)
+        rows.insert(at, (label, value, note))
 
     temps = t("Temperatures")
     if result.hourly_basis:
@@ -72,24 +74,7 @@ def key_results(result: model.SizingResult, inputs: dict[str, SectionInput]) -> 
         t("{when}; limit {limit:g} °C", when=_when(i_min, per_year), limit=limits["T_min"]))
     add(temps, t("Highest average fluid temperature"), fmt("{x:.2f} °C", x=t_max),
         t("{when}; limit {limit:g} °C", when=_when(i_max, per_year), limit=limits["T_max"]))
-
-    margin_cold = t_min - limits["T_min"]
-    margin_warm = limits["T_max"] - t_max
-    vals.update(margin_cold=margin_cold, margin_warm=margin_warm)
-    if result.sizing_method == "check":
-        ok = margin_cold >= -0.05 and margin_warm >= -0.05
-        vals["passes"] = float(ok)
-        add(temps, t("Check against the limits"), t("passed") if ok else t("failed"),
-            t("{cold:+.2f} K to the minimum, {warm:+.2f} K to the maximum", cold=margin_cold, warm=margin_warm))
-        if not ok:
-            warns.append(t("The given borehole length does not keep the fluid within the temperature limits."))
-    elif abs(margin_cold - margin_warm) < 0.3:
-        add(temps, t("Length determined by"), t("both limits"), t("heating and cooling need about the same length"))
-    else:
-        limiting = t("heating (minimum temperature)") if margin_cold < margin_warm else \
-            t("cooling (maximum temperature)")
-        add(temps, t("Length determined by"), limiting,
-            t("the other limit still has {margin:.1f} K margin", margin=max(margin_cold, margin_warm)))
+    verdict_at = len(rows)  # the check or the deciding limit follows the temperatures (filled in below)
 
     extremes = yearly_extremes(result)
     if len(extremes) > 1:
@@ -99,6 +84,7 @@ def key_results(result: model.SizingResult, inputs: dict[str, SectionInput]) -> 
             t("change of the yearly lowest temperature from year 1 to year {n}; a large drift means the ground is "
               "out of balance", n=len(extremes)))
 
+    t_inlet_limit = model.inlet_limit(bf, inputs)
     res = bf.results
     if result.hourly_basis and "Into borefield" in result.hourly_temperatures:
         inlet = result.hourly_temperatures["Into borefield"]
@@ -110,14 +96,44 @@ def key_results(result: model.SizingResult, inputs: dict[str, SectionInput]) -> 
         t_in_min = t_in_max = None
     if t_in_min is not None:
         vals.update(t_inlet_min=t_in_min, t_inlet_max=t_in_max)
-        add(temps, t("Coldest fluid entering the borefield"), fmt("{x:.2f} °C", x=t_in_min),
-            t("supply from the heat pump at peak heating"))
-        add(temps, t("Warmest fluid entering the borefield"), fmt("{x:.2f} °C", x=t_in_max), t("at peak cooling"))
+        if t_inlet_limit is not None:
+            vals["margin_inlet"] = t_in_min - t_inlet_limit
+            note = t("fluid entering the borefield, at peak heating; limit {limit:g} °C", limit=t_inlet_limit)
+        else:
+            note = t("fluid entering the borefield, at peak heating")
+        add(temps, t("Lowest heat pump outlet temperature"), fmt("{x:.2f} °C", x=t_in_min), note)
+        add(temps, t("Highest heat pump outlet temperature"), fmt("{x:.2f} °C", x=t_in_max),
+            t("fluid entering the borefield, at peak cooling"))
         freezing = getattr(bf.borehole.fluid_data, "freezing_point", None)
         if isinstance(freezing, (int, float)) and t_in_min < freezing + 3:
             warns.append(t("The coldest fluid ({t_in:.1f} °C) is close to the freezing point of the fluid "
                            "({freezing:.1f} °C). Use more antifreeze or a higher minimum temperature.",
                            t_in=t_in_min, freezing=freezing))
+
+    margin_cold = t_min - limits["T_min"]
+    margin_warm = limits["T_max"] - t_max
+    margin_inlet = vals.get("margin_inlet")
+    vals.update(margin_cold=margin_cold, margin_warm=margin_warm)
+    # the cold side is decided by whichever minimum is closer: the average fluid or the heat pump outlet
+    inlet_decides = margin_inlet is not None and margin_inlet < margin_cold
+    cold = margin_inlet if inlet_decides else margin_cold
+    vals["margin_heating"] = cold
+    if result.sizing_method == "check":
+        ok = cold >= -0.05 and margin_warm >= -0.05
+        vals["passes"] = float(ok)
+        add(temps, t("Check against the limits"), t("passed") if ok else t("failed"),
+            t("{cold:+.2f} K to the minimum, {warm:+.2f} K to the maximum", cold=cold, warm=margin_warm), at=verdict_at)
+        if not ok:
+            warns.append(t("The given borehole length does not keep the fluid within the temperature limits."))
+    elif abs(cold - margin_warm) < 0.3:
+        add(temps, t("Length determined by"), t("both limits"), t("heating and cooling need about the same length"),
+            at=verdict_at)
+    else:
+        limiting = (t("heating (minimum heat pump outlet temperature)") if inlet_decides else
+                    t("heating (minimum average fluid temperature)")) if cold < margin_warm else \
+            t("cooling (maximum average fluid temperature)")
+        add(temps, t("Length determined by"), limiting,
+            t("the other limit still has {margin:.1f} K margin", margin=max(cold, margin_warm)), at=verdict_at)
 
     energy = t("Ground energy")
     extraction = float(np.sum(load.monthly_baseload_extraction)) / 1000
@@ -443,11 +459,30 @@ def uniform_ground_length(result: model.SizingResult, inputs: dict[str, SectionI
 
 # ---------------------------------------------------------------- optimisation
 
+class _QueuedBorefield(Borefield):
+    """A Borefield whose sizings wait in the sizing queue (ghe_web/core/gfunctions.py) one at a time, for GHEtool's
+    layout optimisation: its trials then take turns with the sizings of other visitors instead of slowing them all
+    down (they share the CPU, so running side by side is slower for everyone)."""
+
+    def size_L3(self, *args, **kwargs):
+        with gfunctions.LOCK:
+            return super().size_L3(*args, **kwargs)
+
+    def size_L4(self, *args, **kwargs):
+        with gfunctions.LOCK:
+            return super().size_L4(*args, **kwargs)
+
+    def _calculate_temperature_profile(self, *args, **kwargs):
+        with gfunctions.LOCK:
+            return super()._calculate_temperature_profile(*args, **kwargs)
+
+
 def optimise_layout(inputs: dict[str, SectionInput], length_max: float, width_max: float, spacing_min: float,
                     spacing_max: float, depth_min: float, depth_max: float, trials: int = 60) -> pd.DataFrame:
     """Search rectangular, L, U, box and staggered fields that fit in the plot (GHEtool + optuna)."""
     from GHEtool.Methods import optimise_borefield_configuration
     bf = model.build_borefield(inputs)
+    bf.__class__ = _QueuedBorefield  # each trial through the sizing queue, so other visitors are not held up
     solutions = optimise_borefield_configuration(
         bf, l_1_max=length_max, l_2_max=width_max, b_min=spacing_min, b_max=spacing_max, b_step=0.5,
         h_min=depth_min, h_max=depth_max, nb_of_trials=trials, size_L3=True)

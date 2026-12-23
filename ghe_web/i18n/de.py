@@ -64,7 +64,7 @@ DE: dict[str, str] = {
     "pump efficiency.\n"
     "5. **Limits & calculation**: the allowed fluid temperatures, and whether to size the length or check a given "
     "one.\n"
-    "6. Press **Size borefield** in the bar at the bottom. The **:material/bar_chart: Results** tab shows key figures, charts, further analysis "
+    "6. Press **Size borehole length** (or the button of the method you chose) in the bar at the bottom. The **:material/bar_chart: Results** tab shows key figures, charts, further analysis "
     "and the PDF report and Excel export.\n\n"
     "Save the project in the menu ☰ to continue later. Calculations use the open-source "
     "[GHEtool](https://github.com/wouterpeere/GHEtool).":
@@ -76,7 +76,7 @@ DE: dict[str, str] = {
         "Effizienz der Wärmepumpe.\n"
         "5. **Grenzwerte & Berechnung**: die zulässigen Fluidtemperaturen und ob die Länge ausgelegt oder eine "
         "vorgegebene Länge geprüft wird.\n"
-        "6. In der Leiste unten auf **Sondenfeld auslegen** klicken. Der Reiter **:material/bar_chart: Ergebnisse** zeigt Kennwerte, "
+        "6. In der Leiste unten auf **Sondenlänge auslegen** (oder die Schaltfläche des gewählten Verfahrens) klicken. Der Reiter **:material/bar_chart: Ergebnisse** zeigt Kennwerte, "
         "Diagramme, weitere Analysen sowie PDF-Bericht und Excel-Export.\n\n"
         "Speichern Sie das Projekt im Menü ☰, um später weiterzuarbeiten. Die Berechnungen nutzen das "
         "Open-Source-Programm [GHEtool](https://github.com/wouterpeere/GHEtool).",
@@ -84,7 +84,8 @@ DE: dict[str, str] = {
     "Monthly values. Click a cell to edit; you can paste a column from Excel.":
         "Monatswerte. Zum Bearbeiten in eine Zelle klicken; Sie können eine Spalte aus Excel einfügen.",
     "Calculation": "Berechnung",
-    "Size borefield": "Sondenfeld auslegen",
+    "Size borehole length": "Sondenlänge auslegen",
+    "Size number of boreholes (max. {h:g} m)": "Sondenanzahl auslegen (max. {h:g} m)",
     "Check temperatures": "Temperaturen prüfen",
     "Calculating...": "Berechnung läuft …",
     "Calculating... hourly sizing can take up to a minute.":
@@ -288,10 +289,7 @@ DE: dict[str, str] = {
     "The COP usually rises with the fluid temperature. Check the values from left to right.":
         "Der COP steigt normalerweise mit der Fluidtemperatur. Prüfen Sie die Werte von links nach rechts.",
     "Temperature limits": "Temperaturgrenzen",
-    "Allowed average fluid temperature in the borefield.": "Zulässige mittlere Fluidtemperatur im Sondenfeld.",
     "Average fluid temperature": "Mittlere Fluidtemperatur",
-    "Minimum fluid temperature": "Minimale Fluidtemperatur",
-    "Maximum fluid temperature": "Maximale Fluidtemperatur",
     "The maximum fluid temperature must be above the minimum.":
         "Die maximale Fluidtemperatur muss über der minimalen liegen.",
     "Size the borehole length": "Sondenlänge auslegen",
@@ -550,12 +548,34 @@ DE: dict[str, str] = {
     "Clear the layers": "Schichten löschen",
     "Clicked at {lat:.6f} N, {lon:.6f} E": "Angeklickt bei {lat:.6f} N, {lon:.6f} O",
     "Client": "Auftraggeber",
-    "Coldest fluid entering the borefield": "Kältestes Fluid beim Eintritt ins Sondenfeld",
     "Columns: borehole, x, y (or lon, lat), top, bottom, description (words or SEP 3 code such as 'mS,g' or 'Tst'), groundwater. Rows without coordinates are a log on the site itself.":
         "Spalten: borehole, x, y (oder lon, lat), top, bottom, description (Text oder SEP-3-Kürzel wie 'mS,g' oder "
         "'Tst'), groundwater. Zeilen ohne Koordinaten gelten als Bohrung auf dem Grundstück selbst.",
     "Company": "Firma",
     "Compare variants": "Varianten vergleichen",
+    "Sensitivity check": "Sensitivitätsanalyse",
+    "Vary one input": "Eine Eingabe variieren",
+    "Optimise the layout": "Anordnung optimieren",
+    "What the borehole length depends on, as a tornado chart": "Wovon die Sondenlänge abhängt, als Tornado-Diagramm",
+    "Required length over a range of one input": "Erforderliche Länge über einen Bereich einer Eingabe",
+    "Results kept side by side, also in the Excel export": "Gemerkte Ergebnisse nebeneinander, auch im Excel-Export",
+    "Fields that fit a plot with the least drilling": "Sondenfelder, die auf ein Grundstück passen, mit den wenigsten Bohrmetern",
+    "about 1 to 2 minutes": "etwa 1 bis 2 Minuten",
+    "a few seconds per step": "wenige Sekunden je Schritt",
+    "instant": "sofort",
+    "about 5 s per trial": "etwa 5 s je Versuch",
+    "Open": "Öffnen",
+    "After the calculation": "Nach der Berechnung",
+    "Hydraulic scheme": "Hydraulikschema",
+    "Heat\npump": "Wärme-\npumpe",
+    "supply": "Vorlauf",
+    "return": "Rücklauf",
+    "{x:.2f} kg/s per circuit": "{x:.2f} kg/s je Kreis",
+    "{x:.1f} kg/s in total": "{x:.1f} kg/s insgesamt",
+    "ΔT {e:g} K (extraction), {i:g} K (injection)": "ΔT {e:g} K (Entzug), {i:g} K (Eintrag)",
+    "flow follows the load, at least {p:g} %": "Durchfluss folgt der Last, mindestens {p:g} %",
+    "{c} circuits × {s} boreholes in series": "{c} Kreise × {s} Sonden in Reihe",
+    "{c} boreholes in parallel": "{c} Sonden parallel",
     "Compare: the same design with one average value": "Vergleich: dieselbe Auslegung mit einem Mittelwert",
     "Conclusion": "Fazit",
     "Confidence": "Belastbarkeit",
@@ -707,7 +727,6 @@ DE: dict[str, str] = {
     "Highest": "Höchste",
     "Highest [°C]": "Höchste [°C]",
     "Highest average fluid temperature": "Höchste mittlere Fluidtemperatur",
-    "Highest fluid temperature": "Höchste Fluidtemperatur",
     "Highest temp. [°C]": "Höchste Temp. [°C]",
     "Hot water": "Trinkwarmwasser",
     "Hour": "Stunde",
@@ -836,7 +855,6 @@ DE: dict[str, str] = {
     "Lowest [°C]": "Niedrigste [°C]",
     "Lowest and highest temperature per year": "Niedrigste und höchste Temperatur pro Jahr",
     "Lowest average fluid temperature": "Niedrigste mittlere Fluidtemperatur",
-    "Lowest fluid temperature": "Niedrigste Fluidtemperatur",
     "Lowest temp. [°C]": "Niedrigste Temp. [°C]",
     "Matching places": "Passende Orte",
     "Maximum borehole length [m]": "Maximale Sondenlänge [m]",
@@ -891,7 +909,6 @@ DE: dict[str, str] = {
     "OpenStreetMap": "OpenStreetMap",
     "OpenStreetMap buildings could not be loaded: {error}": "Gebäude aus OpenStreetMap konnten nicht geladen werden: {error}",
     "Optimise for": "Optimieren auf",
-    "Optimise the layout for a plot": "Anordnung für ein Grundstück optimieren",
     "Optimise the load": "Last optimieren",
     "Optimising the load split...": "Lastaufteilung wird optimiert …",
     "Optional. Find your parcel, check the buildings on the aerial image, set the distances, and get the largest number of boreholes that fit, as a shapefile for the irregular borefield.":
@@ -977,7 +994,6 @@ DE: dict[str, str] = {
         "Jahresarbeitszahl pro Jahr (sinkt, wenn der Untergrund abkühlt)",
     "Section": "Bereich",
     "Sensitivity": "Sensitivität",
-    "Sensitivity check: what the borehole length depends on": "Sensitivitätsanalyse: wovon die Sondenlänge abhängt",
     "Series": "Reihe",
     "Sets Borefield to an irregular field with these positions.":
         "Setzt das Sondenfeld auf ein unregelmäßiges Feld mit diesen Standorten.",
@@ -1162,7 +1178,6 @@ DE: dict[str, str] = {
     "View": "Ansicht",
     "Volumetric heat capacity [MJ/(m³·K)]": "Volumetrische Wärmekapazität [MJ/(m³·K)]",
     "WGS84 longitude/latitude (EPSG:4326)": "WGS84 Länge/Breite (EPSG:4326)",
-    "Warmest fluid entering the borefield": "Wärmstes Fluid beim Eintritt ins Sondenfeld",
     "Warning": "Warnung",
     "Warnings": "Warnungen",
     "Weight": "Gewicht",
@@ -1191,7 +1206,6 @@ DE: dict[str, str] = {
     "allowed borehole area": "zulässige Sondenfläche",
     "as entered (ground side)": "wie eingegeben (untergrundseitig)",
     "assumed": "angenommen",
-    "at peak cooling": "bei Kühlspitze",
     "at the coldest fluid (highest viscosity); borehole only, without manifold and header pipes":
         "beim kältesten Fluid (höchste Viskosität); nur Sonde, ohne Verteiler und Anbindeleitungen",
     "at the coldest fluid; turbulent flow (above about 4000) transfers heat better":
@@ -1208,7 +1222,6 @@ DE: dict[str, str] = {
     "change of the yearly lowest temperature from year 1 to year {n}; a large drift means the ground is out of balance":
         "Änderung der jährlich niedrigsten Temperatur von Jahr 1 bis Jahr {n}; eine starke Drift bedeutet, dass der "
         "Untergrund nicht im Gleichgewicht ist",
-    "cooling (maximum temperature)": "Kühlen (Höchsttemperatur)",
     "design: {dp:.1f} kPa": "Auslegung: {dp:.1f} kPa",
     "e.g. Borefield sizing, design phase": "z. B. Auslegung Sondenfeld, Entwurfsplanung",
     "e.g. Hauptstraße 5, 52062 Aachen": "z. B. Hauptstraße 5, 52062 Aachen",
@@ -1223,12 +1236,9 @@ DE: dict[str, str] = {
     "g-function of the borefield (thermal interaction of the boreholes)":
         "g-Funktion des Sondenfelds (thermische Wechselwirkung der Sonden)",
     "geological map": "geologische Karte",
-    "heating (minimum temperature)": "Heizen (Mindesttemperatur)",
     "heating and cooling need about the same length": "Heizen und Kühlen erfordern etwa dieselbe Länge",
     "hexagonal grid at {angle}": "hexagonales Raster bei {angle}",
-    "max. limit {x:g} °C": "max. Grenzwert {x:g} °C",
     "measured value": "Messwert",
-    "min. limit {x:g} °C": "min. Grenzwert {x:g} °C",
     "none yet; run them under Further analysis to include them":
         "noch keine; führen Sie sie unter Weitere Auswertungen aus, um sie aufzunehmen",
     "not used: ": "nicht verwendet: ",
@@ -1240,7 +1250,6 @@ DE: dict[str, str] = {
         "Die Regeln unterscheiden sich je nach Land und Kreis, und Flurstücks- und Gebäudedaten können veraltet sein.",
     "square grid at {angle}": "quadratisches Raster bei {angle}",
     "state unknown": "Bundesland unbekannt",
-    "supply from the heat pump at peak heating": "Vorlauf von der Wärmepumpe bei Heizspitze",
     "the VDI 4640 W/m values assume 1800 h (heating only) or 2400 h (with hot water)":
         "die W/m-Werte der VDI 4640 gelten für 1800 h (nur Heizen) bzw. 2400 h (mit Trinkwarmwasser)",
     "the largest share of the peak power": "den größten Anteil der Spitzenleistung",
@@ -1268,6 +1277,7 @@ DE: dict[str, str] = {
     "{n} boreholes": "{n} Sonden",
     "{n} boreholes of {length:.1f} m": "{n} Sonden à {length:.1f} m",
     "{n} boreholes, closest {d:.1f} m apart": "{n} Sonden, geringster Abstand {d:.1f} m",
+    ", {lo:.0f} to {hi:.0f} m long": ", {lo:.0f} bis {hi:.0f} m lang",
     "{n} boreholes, {b1:g} m × {b2:g} m spacing": "{n} Sonden, Abstand {b1:g} m × {b2:g} m",
     "{n} empty cells were read as 0 kW.": "{n} leere Zellen wurden als 0 kW gelesen.",
     "{n} layers, not used": "{n} Schichten, nicht verwendet",
@@ -1365,10 +1375,6 @@ DE: dict[str, str] = {
         'Das kälteste Fluid ({cold:.1f} °C) liegt weniger als 3 K über dem Gefrierpunkt ({freezing:.1f} °C). Erhöhen Sie den Frostschutzanteil oder die Mindesttemperatur.',
     'The flow is laminar (Re = {re:,.0f}), which raises the borehole resistance. A higher flow rate, smaller pipes or less antifreeze make it turbulent and can shorten the boreholes.':
         'Die Strömung ist laminar (Re = {re:,.0f}), das erhöht den Bohrlochwiderstand. Ein höherer Volumenstrom, kleinere Rohre oder weniger Frostschutz machen sie turbulent und können die Sonden verkürzen.',
-    'The fluid goes beyond the limits: lowest {lo:.1f} °C (limit {t_min:g} °C), highest {hi:.1f} °C (limit {t_max:g} °C). Make the boreholes longer or add boreholes.':
-        'Das Fluid überschreitet die Grenzwerte: niedrigste {lo:.1f} °C (Grenze {t_min:g} °C), höchste {hi:.1f} °C (Grenze {t_max:g} °C). Verlängern Sie die Sonden oder fügen Sie Sonden hinzu.',
-    'The fluid stays between {lo:.1f} and {hi:.1f} °C (limits {t_min:g} and {t_max:g} °C).':
-        'Das Fluid bleibt zwischen {lo:.1f} und {hi:.1f} °C (Grenzen {t_min:g} und {t_max:g} °C).',
     'The hourly demand file is not part of the link (too large): send the file separately.':
         'Die stündliche Bedarfsdatei ist nicht im Link enthalten (zu groß): Senden Sie die Datei separat.',
     'The smallest spacing is {b:.1f} m{where} with {h:.0f} m long boreholes. VDI 4640 asks for at least 6 m for boreholes deeper than 50 m.':
@@ -2201,8 +2207,6 @@ DE: dict[str, str] = {
         '{n} Eingabe(n) prüfen',
     '{n} × {length:.1f} m, {total:,.0f} m in total':
         '{n} × {length:.1f} m, insgesamt {total:,.0f} m',
-    '{total:,.0f} m drilled · fluid between {lo:.1f} and {hi:.1f} °C over {years} years · {decides} ({method})':
-        '{total:,.0f} m Bohrmeter · Fluid zwischen {lo:.1f} und {hi:.1f} °C über {years} Jahre · {decides} ({method})',
     '≈ {l:.2f} l/s = {m3:.2f} m³/h per borehole (water-glycol, about 1030 kg/m³)':
         '≈ {l:.2f} l/s = {m3:.2f} m³/h je Sonde (Wasser-Glykol, etwa 1030 kg/m³)',
     'Borehole heat exchangers':
@@ -2366,6 +2370,7 @@ DE: dict[str, str] = {
     'The given length keeps the fluid within the limits.': 'Die vorgegebene Länge hält das Fluid innerhalb der Grenzwerte.',
     '{total:,.0f} m drilled · fluid between {lo:.1f} and {hi:.1f} °C over {years} years': '{total:,.0f} m gebohrt · Fluid zwischen {lo:.1f} und {hi:.1f} °C über {years} Jahre',
     "Answer: number and length of the boreholes": "Ergebnis: Anzahl und Länge der Sonden",
+    "Next": "Weiter",
     "Back": "Zurück",
     "Buildings and areas to keep free": "Gebäude und freizuhaltende Flächen",
     "Calculate to get the results sheet:": "Nach der Berechnung zeigt das Ergebnisblatt:",
@@ -2404,7 +2409,6 @@ DE: dict[str, str] = {
     'Maximum borehole length': 'Maximale Sondenlänge',
     'Minimum flow rate': 'Minimaler Volumenstrom',
     'Number of boreholes connected one after the other in each circuit. 1 = all boreholes in parallel. In series, each borehole carries the flow of its whole circuit.': 'Anzahl der Sonden, die in jedem Kreis hintereinander geschaltet sind. 1 = alle Sonden parallel. In Reihe führt jede Sonde den Volumenstrom ihres ganzen Kreises.',
-    'Number of boreholes sized for at most {h:g} m: the first {n} of the {total} positions.': 'Sondenanzahl für höchstens {h:g} m ausgelegt: die ersten {n} der {total} Positionen.',
     'Number of boreholes sized for at most {h:g} m: {n1} × {n2} boreholes at the spacing entered (the Borefield step still shows {e1} × {e2}).': 'Sondenanzahl für höchstens {h:g} m ausgelegt: {n1} × {n2} Sonden mit dem eingegebenen Abstand (der Schritt Sondenfeld zeigt noch {e1} × {e2}).',
     'Outlet minus inlet temperature of the borefield in heating. Heat pumps are usually designed for 3 to 4 K on the source side.': 'Austritts- minus Eintrittstemperatur des Sondenfelds im Heizbetrieb. Wärmepumpen werden quellenseitig meist für 3 bis 4 K ausgelegt.',
     'Pressure drop': 'Druckverlust',
@@ -2429,4 +2433,67 @@ DE: dict[str, str] = {
     '{label}: every length must be a number above 0.': '{label}: Jede Länge muss eine Zahl über 0 sein.',
     '{layout}, {n} boreholes, {grid}, {spacing} m, {h:.0f} m each': '{layout}, {n} Sonden, {grid}, {spacing} m, je {h:.0f} m',
     '{n} boreholes from {lo:.0f} to {hi:.0f} m (average {avg:.0f} m). The g-function is calculated with pygfunction for these lengths.': '{n} Sonden von {lo:.0f} bis {hi:.0f} m (Mittel {avg:.0f} m). Die g-Funktion wird mit pygfunction für diese Längen berechnet.',
+    # ------------------------------------------------------------ 2026-12-23: heat pump outlet, sized length, opened projects
+    'Allowed fluid temperatures. The minimum and maximum apply to the average fluid temperature in the boreholes (mean of inlet and outlet), as in GHEtool and EED; the heat pump outlet limit applies to the coldest point of the circuit, the fluid leaving the heat pump and entering the borefield at peak extraction.':
+        'Zulässige Fluidtemperaturen. Minimum und Maximum gelten für die mittlere Fluidtemperatur in den Sonden (Mittel aus Ein- und Austritt), wie in GHEtool und EED; die Grenze am Wärmepumpenaustritt gilt für den kältesten Punkt des Kreislaufs, das Fluid, das die Wärmepumpe verlässt und bei der Entzugsspitze ins Sondenfeld strömt.',
+    'Borehole length (sized)':
+        'Sondenlänge (ausgelegt)',
+    'Fluid temperature [°C]':
+        'Fluidtemperatur [°C]',
+    'Heat pump outlet temperature':
+        'Austrittstemperatur Wärmepumpe',
+    'Highest allowed mean of the borefield inlet and outlet temperature at peak injection.':
+        'Höchstes zulässiges Mittel aus Eintritts- und Austrittstemperatur des Sondenfelds bei der Eintragsspitze.',
+    'Highest heat pump outlet temperature':
+        'Höchste Austrittstemperatur Wärmepumpe',
+    'Lowest allowed mean of the borefield inlet and outlet temperature at peak extraction.':
+        'Niedrigstes zulässiges Mittel aus Eintritts- und Austrittstemperatur des Sondenfelds bei der Entzugsspitze.',
+    'Lowest allowed temperature of the fluid leaving the heat pump (evaporator outlet), which is the fluid entering the borefield, at peak extraction. The sizing keeps both this limit and the minimum average fluid temperature. Not used with a measured borehole resistance (no pipe and flow, so no inlet temperature).':
+        'Niedrigste zulässige Temperatur des Fluids, das die Wärmepumpe verlässt (Verdampferaustritt) und ins Sondenfeld strömt, bei der Entzugsspitze. Die Auslegung hält diese Grenze und die minimale mittlere Fluidtemperatur ein. Nicht verwendet bei gemessenem Bohrlochwiderstand (ohne Rohr und Durchfluss keine Eintrittstemperatur).',
+    'Lowest heat pump outlet temperature':
+        'Niedrigste Austrittstemperatur Wärmepumpe',
+    'Maximum average fluid temperature':
+        'Maximale mittlere Fluidtemperatur',
+    'Minimum average fluid temperature':
+        'Minimale mittlere Fluidtemperatur',
+    'Minimum heat pump outlet temperature':
+        'Minimale Austrittstemperatur Wärmepumpe',
+    'Number of boreholes sized for at most {h:g} m: {n} of the {total} positions, spread over the field.':
+        'Sondenanzahl für höchstens {h:g} m ausgelegt: {n} der {total} Positionen, über das Feld verteilt.',
+    'Plan of the borefield':
+        'Lageplan des Sondenfelds',
+    'Position not used':
+        'Position nicht genutzt',
+    'Project opened with its result.':
+        'Projekt mit seinem Ergebnis geöffnet.',
+    'Project opened. Press {action} for its result.':
+        'Projekt geöffnet. Für das Ergebnis {action} drücken.',
+    'The average fluid temperature goes beyond the limits: lowest {lo:.1f} °C (limit {t_min:g} °C), highest {hi:.1f} °C (limit {t_max:g} °C). Make the boreholes longer or add boreholes.':
+        'Die mittlere Fluidtemperatur überschreitet die Grenzen: niedrigste {lo:.1f} °C (Grenze {t_min:g} °C), höchste {hi:.1f} °C (Grenze {t_max:g} °C). Sonden verlängern oder weitere Sonden vorsehen.',
+    'The average fluid temperature stays between {lo:.1f} and {hi:.1f} °C (limits {t_min:g} and {t_max:g} °C).':
+        'Die mittlere Fluidtemperatur bleibt zwischen {lo:.1f} und {hi:.1f} °C (Grenzen {t_min:g} und {t_max:g} °C).',
+    'The fluid leaving the heat pump (entering the borefield) gets down to {x:.1f} °C, below its minimum of {limit:g} °C. Make the boreholes longer or add boreholes.':
+        'Das Fluid am Wärmepumpenaustritt (Eintritt ins Sondenfeld) sinkt auf {x:.1f} °C, unter das Minimum von {limit:g} °C. Sonden verlängern oder weitere Sonden vorsehen.',
+    'The fluid leaving the heat pump (entering the borefield) stays at or above {x:.1f} °C (minimum {limit:g} °C).':
+        'Das Fluid am Wärmepumpenaustritt (Eintritt ins Sondenfeld) bleibt bei mindestens {x:.1f} °C (Minimum {limit:g} °C).',
+    'cooling (maximum average fluid temperature)':
+        'Kühlen (maximale mittlere Fluidtemperatur)',
+    'fluid entering the borefield, at peak cooling':
+        'Fluid beim Eintritt ins Sondenfeld, bei Kühlspitze',
+    'fluid entering the borefield, at peak heating':
+        'Fluid beim Eintritt ins Sondenfeld, bei Heizspitze',
+    'fluid entering the borefield, at peak heating; limit {limit:g} °C':
+        'Fluid beim Eintritt ins Sondenfeld, bei Heizspitze; Grenze {limit:g} °C',
+    'heating (minimum average fluid temperature)':
+        'Heizen (minimale mittlere Fluidtemperatur)',
+    'heating (minimum heat pump outlet temperature)':
+        'Heizen (minimale Austrittstemperatur Wärmepumpe)',
+    'max. average fluid {x:g} °C':
+        'max. mittleres Fluid {x:g} °C',
+    'min. average fluid {x:g} °C':
+        'min. mittleres Fluid {x:g} °C',
+    'min. heat pump outlet {x:g} °C':
+        'min. Austritt Wärmepumpe {x:g} °C',
+    '{total:,.0f} m drilled · average fluid between {lo:.1f} and {hi:.1f} °C over {years} years · {decides} ({method})':
+        '{total:,.0f} m Bohrmeter · mittleres Fluid zwischen {lo:.1f} und {hi:.1f} °C über {years} Jahre · {decides} ({method})',
 }

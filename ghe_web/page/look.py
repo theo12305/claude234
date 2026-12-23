@@ -155,7 +155,8 @@ def inject_css() -> None:
 h1, h2, h3, h4, h5 {{letter-spacing: -0.01em;}}
 /* cards: containers get the card colour (the bordered ones are the input sections and result boxes) */
 div[data-testid="stVerticalBlock"][data-test-scroll-behavior] {{background: var(--card);}}
-.st-key-welcome, .st-key-quick_downloads, .st-key-calcbar div[data-testid="stVerticalBlock"],
+div[class*="st-key-form_"] {{padding: 0 !important;}}
+.st-key-welcome, .st-key-quick_downloads, .st-key-answer_field_action, .st-key-calcbar div[data-testid="stVerticalBlock"],
 .st-key-appbar div[data-testid="stVerticalBlock"] {{background: transparent !important;}}
 /* tabs: the input steps, each with its icon; the open one on a light tint of the accent */
 .st-key-step [role="tablist"] {{gap: 4px;}}
@@ -253,6 +254,19 @@ div[class*="st-key-frow"] [data-testid="stWidgetLabel"] p {{line-height: 1.38; f
 .cgroup {{font-weight: 650; font-size: .95rem; margin: 12px 0 2px; display: flex; align-items: center; gap: 6px;
   color: var(--tint);}}
 .cgroup .mi {{color: var(--tint); font-variation-settings: "FILL" 1;}}
+/* further analysis: four tiles, the chosen one framed in the accent colour */
+.atile {{display: flex; flex-direction: column; gap: 4px; min-height: 104px;}}
+.atile > .mi {{font-size: 26px; color: var(--accent);}}
+.atile span {{font-size: .88rem; color: var(--muted);}}
+.atile em {{font-style: normal; font-size: .8rem; color: var(--muted); display: flex; align-items: center; gap: 4px;
+  margin-top: auto;}}
+div[class*="st-key-atile_"] > div:last-child {{margin-top: auto;}}
+div[class*="st-key-atile_"][class*="_on"] {{border-color: var(--accent) !important;
+  box-shadow: 0 0 0 1px var(--accent);}}
+.cgroup.lv-pending {{--tint: var(--muted); color: var(--muted);}}
+.cpending {{display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px;}}
+.cpending span {{border: 1px dashed var(--line); border-radius: 999px; padding: 3px 10px; font-size: .85rem;
+  color: var(--muted);}}
 div[class*="st-key-chk_bad"], div[class*="st-key-chk_warn"], div[class*="st-key-chk_ok"] {{
   border-left: 4px solid var(--tint) !important; border-radius: 10px;}}
 div[class*="st-key-chk_bad"] {{--tint: #dc2626;}} div[class*="st-key-chk_warn"] {{--tint: #d97706;}}
@@ -275,6 +289,10 @@ div[class*="st-key-chk_"] {{padding-top: 12px !important; padding-bottom: 12px !
 .answer .lead {{font-size: .85rem; color: var(--muted);}}
 .answer .big {{font-size: 2.1rem; font-weight: 800; line-height: 1.15; margin: 2px 0 4px;}}
 .answer .sub {{font-size: 1rem; opacity: .9;}}
+.answer .note {{margin-top: 8px; font-size: .95rem; display: flex; gap: 6px; align-items: flex-start;
+  color: var(--accent);}}
+.answer .note .mi {{margin-top: 1px;}}
+.st-key-answer_field_action {{margin: -4px 0 10px; padding: 0 !important;}}
 .answer .chips {{margin-left: auto; display: flex; flex-direction: column; gap: 6px; align-items: flex-end;}}
 .tiles {{display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px;}}
 .tile {{background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px;
@@ -437,14 +455,17 @@ def chips(items: list[tuple[str, str]]) -> str:
     return "".join(f"<span class='chip {kind}'>{html.escape(text)}</span>" for kind, text in items)
 
 
-def answer_card(ok: bool, lead: str, big: str, sub: str, chip_items: list[tuple[str, str]]) -> None:
+def answer_card(ok: bool, lead: str, big: str, sub: str, chip_items: list[tuple[str, str]], note: str = "") -> None:
     """The answer at the top of the results. The mark follows the worst of ``ok`` and the chips: a red ✕ for a
-    failed check or a problem, an amber ! for a warning, the green ✓ only when everything is fine."""
+    failed check or a problem, an amber ! for a warning, the green ✓ only when everything is fine. ``note``: one more
+    line under the answer (e.g. the field found when the number of boreholes was sized)."""
     kinds = {kind for kind, _ in chip_items}
     level = "bad" if not ok or "bad" in kinds else "warn" if "warn" in kinds else "ok"
     st.html(f"<div class='answer'><div class='mark {level}'>{dict(ok='✓', warn='!', bad='✕')[level]}</div>"
             f"<div><div class='lead'>{html.escape(lead)}</div><div class='big'>{html.escape(big)}</div>"
-            f"<div class='sub'>{html.escape(sub)}</div></div><div class='chips'>{chips(chip_items)}</div></div>")
+            f"<div class='sub'>{html.escape(sub)}</div>"
+            + (f"<div class='note'>{icon('grid_view')}{html.escape(note)}</div>" if note else "")
+            + f"</div><div class='chips'>{chips(chip_items)}</div></div>")
 
 
 def icon(name: str) -> str:

@@ -105,15 +105,21 @@ def test_learn_page_opens(language):
         at.session_state["learn_project"] = project
         at.run()
         assert not at.exception, (project, [e.value for e in at.exception])
-    from ghe_web.learn.page import STUDIES
+    from ghe_web.learn.page import STUDIES, TABS
     at.session_state["learn_project"] = "house"
-    at.session_state["learn_in.house.ground.k_s"] = 3.0  # an edited value: re-sized, sensitivities not yet asked for
-    at.session_state["learn_in.house.load.simulation_period"] = 20
-    from ghe_web.learn.page import TABS
     with i18n.using(language):
         explore = i18n.t(TABS["explore"])
-    for study in STUDIES:
+
+    def open_study(study):
         at.session_state["learn_tab"] = explore  # only the open tab is drawn (the test runner forgets the tab)
         at.session_state["learn_study"] = study
         at.run()
         assert not at.exception, (study, [e.value for e in at.exception])
+
+    for study in STUDIES:  # the example as it is: every study from examples.json
+        open_study(study)
+    # an edited value: re-sized, sensitivities not yet asked for. One study is enough here: the studies of an edited
+    # case are the same functions as the stored ones (test_stored_lengths_match_the_sizing sizes one of them again)
+    at.session_state["learn_in.house.ground.k_s"] = 3.0
+    at.session_state["learn_in.house.load.simulation_period"] = 20
+    open_study("ground")

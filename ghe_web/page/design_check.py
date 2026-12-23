@@ -37,15 +37,17 @@ def show_design_check(page: Page, found: list[checks.Check], title: bool = True)
     """The checks of a borehole heat exchanger project, with buttons to the step where each can be fixed."""
     def step_of(section: str) -> str:
         return steps.section_step_key(page, section)
+    pending = () if up_to_date(page.current_json) else tuple(t(x) for x in checks.AFTER_CALCULATION)
     check_summary(found, lambda section: page.steps[step_of(section)],
-                  lambda section: st.session_state.update(goto_step=step_of(section)), title)
+                  lambda section: st.session_state.update(goto_step=step_of(section)), title, pending=pending)
 
 
 def check_summary(found: list[checks.Check], step_label: Callable[[str], str], goto: Callable[[str], None],
-                  title: bool = True, key: str = "check") -> None:
+                  title: bool = True, key: str = "check", pending: tuple[str, ...] = ()) -> None:
     """The checks as a summary: the counts of problems, warnings and fine checks, then the checks grouped by level,
     each with a coloured edge and a button to the step where it can be fixed (``step_label`` names the step of a
-    section, ``goto`` opens it). Used for borehole heat exchangers and for groundwater wells."""
+    section, ``goto`` opens it). ``pending``: the checks that follow after a calculation, listed greyed out. Used for
+    borehole heat exchangers and for groundwater wells."""
     if title:
         st.markdown(t("**Design check: {summary}**", summary=checks.summary(found)),
                     help=t("Every check in one place. The temperature, flow, antifreeze and balance checks appear "
@@ -68,6 +70,9 @@ def check_summary(found: list[checks.Check], step_label: Callable[[str], str], g
                 if check.section and check.level != checks.FINE:
                     button_col.button(t("Go to {step}", step=step_label(check.section)), key=f"{key}.goto.{i}",
                                       width="stretch", on_click=lambda s=check.section: goto(s))
+    if pending:
+        st.html(f"<div class='cgroup lv-pending'>{look.icon('pending')}{html.escape(t('After the calculation'))}</div>"
+                f"<div class='cpending'>{''.join(f'<span>{html.escape(x)}</span>' for x in pending)}</div>")
 
 
 def tab(page: Page, found: list[checks.Check]) -> None:

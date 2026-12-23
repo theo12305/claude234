@@ -29,13 +29,14 @@ _drop_stale_package()
 from ghe_web.core import model  # noqa: E402
 from ghe_web.learn import page as learn_page  # noqa: E402
 from ghe_web.page import (appbar, calculation, design_check, look, menu, project, results_tab,  # noqa: E402
-                          sections, site_plan, start, steps)
+                          sections, site_plan, start, steps, warmup)
 from ghe_web.page.state import Page  # noqa: E402
 from ghe_web.results import registry as results_registry  # noqa: E402
 from ghe_web.siteplan import page as siteplan_page  # noqa: E402
 from ghe_web.wells import page as wells_page  # noqa: E402
 
 st.set_page_config(page_title="GHEtool & Co.", page_icon=look.favicon(), layout="wide")
+warmup.start()  # sizes the start project and the Learn examples in the background, once per server
 look.inject_css()
 look.key_table_css()
 

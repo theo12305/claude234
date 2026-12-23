@@ -202,3 +202,88 @@ def test_data_sources_check_reports_only_new_failures():
     assert [(s, n) for s, n, _ in fixed] == [("NI", "parcel by number")]
     assert "Working again" in cs.changes_report(new, fixed)
     assert cs.known_failures()  # the list in the repository reads
+
+
+# ---------------------------------------------------------------- 2026-12-23: heat pump outlet minimum, sized length
+
+def _coldest(result):
+    bf = result.borefield
+    bf.calculate_temperatures(result.borehole_length)
+    return float(np.min(bf.results.peak_extraction)), float(np.min(bf.results.peak_extraction_inlet))
+
+
+def test_sizing_keeps_the_minimum_heat_pump_outlet_temperature():
+    inputs = office(3, 4)
+    inputs["limits"].values.update(T_min=-3.0, T_min_inlet=-3.0)
+    kept = model.size(inputs)
+    average, inlet = _coldest(kept)
+    assert inlet >= -3.0 - model.LIMIT_TOLERANCE and average >= -3.0 - model.LIMIT_TOLERANCE
+    inputs["limits"].values["T_min_inlet"] = -20.0  # only the average fluid counts
+    free = model.size(inputs)
+    assert _coldest(free)[1] < -3.5 and kept.borehole_length > free.borehole_length * 1.03
+    key = analysis.key_results(kept, {**inputs, "limits": SectionInput("average_fluid", {
+        **inputs["limits"].values, "T_min_inlet": -3.0})})
+    rows = dict((label, value) for label, value, _ in key.rows)
+    assert rows["Length determined by"] == "heating (minimum heat pump outlet temperature)"
+    assert "Lowest heat pump outlet temperature" in rows
+
+
+def test_delta_t_flow_sizing_keeps_the_average_limit():
+    """GHEtool's L2 sizing passes the peak power in W where the flow from a temperature difference expects kW, so
+    its length is too short; the length is corrected on the calculated temperatures."""
+    inputs = model.default_inputs()
+    inputs["flow"] = SectionInput("delta_t", input_registry.get("flow").variant("delta_t").defaults())
+    result = model.size(inputs)
+    average, inlet = _coldest(result)
+    assert average >= inputs["limits"].values["T_min"] - model.LIMIT_TOLERANCE
+    assert inlet >= inputs["limits"].values["T_min_inlet"] - model.LIMIT_TOLERANCE
+    checks_found = titles(checks.result_checks(result, inputs, analysis.key_results(result, inputs)))
+    assert checks_found["Temperature limits"] == checks.FINE
+
+
+def test_reports_show_the_sized_length_not_the_start_value():
+    from ghe_web.downloads import excel, pdf_report
+    inputs = model.default_inputs()
+    result = model.size(inputs)
+    shown = model.as_sized(result, inputs)
+    assert shown["borefield"].values["H"] == pytest.approx(result.borehole_length, abs=0.01)
+    assert inputs["borefield"].values["H"] == 100.0  # the entered start value stays in the project
+    table = excel.inputs_table(shown, sized=True)
+    row = table[table.iloc[:, 1] == "Borehole length (sized)"]
+    assert len(row) == 1 and float(row.iloc[0, 2]) == pytest.approx(result.borehole_length, abs=0.01)
+    blocks = dict(pdf_report._input_rows(shown, sized=True))
+    assert any(label == "Borehole length (sized)" for label, _ in blocks["Borefield"])
+
+
+def test_sizing_the_count_on_an_irregular_field_spreads_the_boreholes():
+    points = tuple((6.0 * i, 6.0 * j) for j in range(6) for i in range(10))  # 60 positions, 54 m × 30 m
+    inputs = model.default_inputs()
+    v = input_registry.get("borefield").variant("custom").defaults()
+    v.update(points=points, lengths=tuple(float(80 + k) for k in range(60)))
+    inputs["borefield"] = SectionInput("custom", v)
+    few = model._with_field(inputs, 6)["borefield"].values
+    xs, ys = zip(*few["points"])
+    assert max(xs) - min(xs) > 40 and max(ys) - min(ys) > 20  # over the whole field, not the first row
+    assert [points.index(p) for p in few["points"]] == sorted(points.index(p) for p in few["points"])
+    assert few["lengths"] == tuple(80.0 + points.index(p) for p in few["points"])  # each keeps its length
+    more = set(model._with_field(inputs, 7)["borefield"].values["points"])
+    assert set(few["points"]) <= more  # a larger field only adds boreholes
+
+
+def test_excel_summary_holds_numbers_with_units_beside_them():
+    from ghe_web import i18n
+    from ghe_web.downloads import excel
+    assert excel.split_value("325.7 m") == (325.7, "m")
+    assert excel.split_value("-1.25 °C") == (-1.25, "°C")
+    assert excel.split_value("+0.4 K") == (0.4, "K")
+    assert excel.split_value("1,234 MWh") == (1234, "MWh")
+    assert excel.split_value("passed") == ("passed", "")
+    assert excel.split_value("12 MWh extracted, 3 MWh injected") == ("12 MWh extracted, 3 MWh injected", "")
+    with i18n.using("de"):
+        assert excel.split_value("1.234,5 MWh") == (1234.5, "MWh")
+    inputs = model.default_inputs()
+    table = excel.summary_table(model.size(inputs), inputs)
+    values = dict(zip(table["Item"], zip(table["Value"], table["Unit"])))
+    assert isinstance(values["Borehole length"][0], float) and values["Borehole length"][1] == "m"
+    assert isinstance(values["Lowest average fluid temperature"][0], float)
+    assert values["Lowest average fluid temperature"][1] == "°C"
