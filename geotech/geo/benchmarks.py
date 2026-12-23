@@ -4,8 +4,8 @@ from __future__ import annotations
 import math
 
 from geo import trials
-from geo.calc import consolidation, dewatering, footing, group, heave, infiltration, slope, uplift, wall
-from geo.calc.trace import Soil, stress
+from geo.calc import consolidation, dewatering, footing, group, heave, infiltration, pitwall, slope, uplift, wall
+from geo.calc.trace import FACTORS, Soil, stress
 from geo.i18n import t
 
 
@@ -52,6 +52,18 @@ def _drain(years: float) -> float:
     return consolidation.Drains(1.5, consolidation.band(.1, .005)).degree(1.5, years)
 
 
+def _walz(support: str) -> pitwall.State:
+    """H = 10 m, anchor 2 m deep, gamma 18, phi 35°, delta_a = phi / 2 (K 0.235); the published K_pgh 6.56 at the published embedment."""
+    pit = pitwall.Pit("sheet", 10, 2, 0, support, p=10, kappa=2 / 3, delta_a=.5, weight=0)
+    e = 2.12 if support == "free" else 3.65
+    return pitwall.state([Soil("", 0, 40, 18, 10, 35, 0)], pit, FACTORS["BS-T"], e)
+
+
+def _girders() -> pitwall.State:
+    pit = pitwall.Pit("soldier", 7, .7, 10, "free", p=20, girder=.4, spacing=2.5, weight=.93 / 2.5)
+    return pitwall.state([Soil("", 0, 30, 20, 11, 35, 0)], pit, FACTORS["BS-T"], 2.0)
+
+
 def _inflow(kf: float, height: float, s: float, a: float, b: float) -> float:
     """Inflow with 10 % and 20 % allowance as in both design reports [l/s]."""
     return dewatering.design(dewatering.Aquifer(kf, 0, height), a, b, s, 1).q_max
@@ -81,6 +93,12 @@ def run() -> list[dict]:
         ("Zeitsetzung, Ton 4 m, nach 1 Jahr [mm]", 61.0, _time(365), .5, 1, "King Saud University, CE 481"),
         ("Vertikaldräns: F(n)", 2.42, consolidation.Drains(1.5, consolidation.band(.1, .005)).mu, .5, 2, "CEDD Port Works Design Manual 3, D.2"),
         ("Vertikaldräns: U_h nach 1,05 Jahren", .88, _drain(1.05), .5, 2, "CEDD Port Works Design Manual 3, D.2"),
+        ("Erdwiderstand φ = 35°, δ = −23,3°: K_pgh", 7.262, pitwall.kpgh(35, 70 / 3), .1, 3, "HTW Dresden, Übung Spundwand"),
+        ("Anker nach Walz (TU München), frei aufgelagert: A_h [kN/m]", 169.34, _walz("free").g.a, .5, 2, "EAB-Seminar TU München 2006, Anhang A"),
+        ("Einspannung nach Walz: A_h [kN/m]", 154.37, _walz("fixed").g.a, .5, 2, "EAB-Seminar TU München 2006, Anhang A"),
+        ("Trägerbohlwand: A_h,G [kN/m]", 78.757, _girders().g.a, .5, 2, "HTW Dresden, Übung Trägerbohlwand"),
+        ("Einzelträger: E_ph [kN]", 301.422, .9 * 20 * 7.12 * 2 * pitwall.girder_width(2, .4, 35), .5, 1, "HTW Dresden, Übung Trägerbohlwand"),
+        ("Tiefe Gleitfuge: A_max [kN/m]", 566.805, pitwall.kranz(1560.466, 204.217, 79.033, 109.415, 16.22, 35, 20), .5, 1, "HTW Dresden, Übung Tiefe Gleitfuge"),
         ("Mulde, Ausgabe 2005: V [m³]", 4.50, infiltration.trough_volume(150, 15, 5.26e-5 / 2, 60, 87, 1.2), .5, 2, "Stadt Frankenthal, Studernheim West"),
         ("Mulde, Ausgabe 2024: A_S [m²]", 147.7, infiltration.trough_area(849, .2, 6e-7, 1440, 4.4, 1.2, False), .5, 1, "Stadt Templin, Herzfelde"),
         ("Rigole, Ausgabe 2024: L [m]", 54.50, infiltration.trench_length(11006, 6, 1.2, .95, infiltration.Rate(1e-5, False), 360, 16.7, 1.2), .5, 2, "Stadt Templin, Herzfelde"),

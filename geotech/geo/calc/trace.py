@@ -28,6 +28,7 @@ CONTROL = {
     "dewatering": "Regierung von Schwaben, Wasserhaltungen AUGUSTA; UVP-Verbund, Kap. 11.5 Anlage 5",
     "group": "NJIT CE 443, Settlement Example 1", "time": "King Saud University CE 481; CEDD Port Works Design Manual 3, D.2",
     "infiltration": "Stadt Frankenthal; LBM Rheinland-Pfalz, L 369; Stadt Templin, Konzept Herzfelde",
+    "pitwall": "Walz, EAB-Seminar TU München 2006; HTW Dresden, Übungen Trägerbohlwand und Tiefe Gleitfuge",
     "proctor": "HTW Dresden, Proctorversuch Auelehm",
 }
 

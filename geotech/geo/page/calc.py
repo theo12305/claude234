@@ -526,4 +526,5 @@ def verification_page() -> None:
         t("Hydraulischer Grundbruch: ebene Strömung mit finiten Volumen, Grundbruchkörper nach Terzaghi, Beiwerte nach DIN 1054/A2."),
         t("Wasserhaltung: Dupuit/Thiem, Sichardt, Weyrauch, Brunnengruppe nach Forchheimer."),
         t("Versickerung: DWA-A 138 (2005) und DWA-A 138-1 (2024); die neue Ausgabe ist nur aus veröffentlichten Bemessungen bekannt."),
-        t("Nicht enthalten: Baugrubenverbau und Anker, Erdbeben, Pfahlgruppen."))))
+        t("Baugrubenwand: DIN 4085, DIN 1054, EAB; Fußeinspannung nach Blum, Trägerbohlwand nach Weißenbach, tiefe Gleitfuge nach Kranz. Höchstens eine Ankerlage."),
+        t("Nicht enthalten: Erdbeben, Pfahlgruppen, mehrfach gestützte Wände, Bemessung von Beton und Stahl."))))
