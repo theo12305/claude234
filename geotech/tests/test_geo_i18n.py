@@ -5,7 +5,7 @@ import string
 
 import geo
 from geo import lab, model, params, soils
-from geo.calc import infiltration, pile
+from geo.calc import consolidation, infiltration, pile
 from geo.draw import sheets
 from geo import en, en_modules, trials
 from geo.i18n import EN
@@ -31,6 +31,7 @@ def _data() -> set[str]:
     for d in (model.HOLE_KINDS, model.WATER_KINDS, model.WATER_STATUS, model.SAMPLE_KINDS):
         out |= set(d.values())
     out |= {lab.density_name(v) for v in (.1, .3, .5, .7, .9)} | {r["name"] for r in benchmarks.run()} | {"Ton", "Schluff", "Sand", "Kies"}
+    out |= {name for name, _ in consolidation.PATTERNS.values()}
     out |= set(infiltration.KINDS.values()) | {name for name, _ in infiltration.METHODS.values()}
     out |= {name for name, _ in trials.KINDS.values()}
     for spec in trials.SPECS.values():  # labels that are not only symbols

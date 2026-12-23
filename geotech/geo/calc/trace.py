@@ -26,6 +26,7 @@ FACTORS = {
 CONTROL = {
     "footing": "DIN 4017 Beiblatt 1", "slope": "ACADS 1(a), Taylor 1937", "wall": "", "pile": "", "uplift": "", "heave": "",
     "dewatering": "Regierung von Schwaben, Wasserhaltungen AUGUSTA; UVP-Verbund, Kap. 11.5 Anlage 5",
+    "group": "NJIT CE 443, Settlement Example 1", "time": "King Saud University CE 481; CEDD Port Works Design Manual 3, D.2",
     "infiltration": "Stadt Frankenthal; LBM Rheinland-Pfalz, L 369; Stadt Templin, Konzept Herzfelde",
     "proctor": "HTW Dresden, Proctorversuch Auelehm",
 }

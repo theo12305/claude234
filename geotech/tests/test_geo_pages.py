@@ -14,10 +14,10 @@ from geo.i18n import num
 APP = str(pathlib.Path(__file__).resolve().parents[1] / "app.py")
 GROUND = {"de": ["Aufschlüsse", "Schichten & Kennwerte", "Schnitte", "3D-Modell", "Labor"],
           "en": ["Explorations", "Layers & parameters", "Sections", "3D model", "Laboratory"]}
-CALC = {"de": [("Gründung", ["Flachgründung", "Bohrpfahl"]), ("Baugrube", ["Auftrieb", "Hydraulischer Grundbruch", "Wasserhaltung"]), ("Böschung & Stützwand", ["Böschung", "Stützwand"]),
+CALC = {"de": [("Gründung", ["Flachgründung", "Mehrere Fundamente", "Zeitsetzung", "Bohrpfahl"]), ("Baugrube", ["Auftrieb", "Hydraulischer Grundbruch", "Wasserhaltung"]), ("Böschung & Stützwand", ["Böschung", "Stützwand"]),
                ("Versickerung", ["Versickerung"]),
                ("Prüfung", ["Prüfung"])],
-        "en": [("Foundation", ["Shallow foundation", "Bored pile"]), ("Excavation", ["Uplift", "Hydraulic heave", "Dewatering"]), ("Slope & retaining wall", ["Slope", "Retaining wall"]),
+        "en": [("Foundation", ["Shallow foundation", "Several footings", "Time settlement", "Bored pile"]), ("Excavation", ["Uplift", "Hydraulic heave", "Dewatering"]), ("Slope & retaining wall", ["Slope", "Retaining wall"]),
                ("Infiltration", ["Infiltration"]),
                ("Validation", ["Validation"])]}
 

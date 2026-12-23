@@ -520,8 +520,10 @@ def verification_page() -> None:
         t("Erddruck: aktiv nach Coulomb/Müller-Breslau, Mindesterddruck, DIN 4085. Kein Erdwiderstand."),
         t("Bohrpfahl: Erfahrungswerte der EA-Pfähle, axialer Druck."),
         t("Teilsicherheitsbeiwerte: DIN 1054:2010-12, Tabellen A 2.1 bis A 2.3. Spätere Änderungen prüfen."),
+        t("Mehrere Fundamente: Überlagerung nach Boussinesq/Steinbrenner, starre Einzelfundamente."),
+        t("Zeitsetzung: Terzaghi, geschichtet mit finiten Elementen; Dräns nach Barron und Hansbo."),
         t("Auftrieb: DIN 1054, Grenzzustand UPL."),
         t("Hydraulischer Grundbruch: ebene Strömung mit finiten Volumen, Grundbruchkörper nach Terzaghi, Beiwerte nach DIN 1054/A2."),
         t("Wasserhaltung: Dupuit/Thiem, Sichardt, Weyrauch, Brunnengruppe nach Forchheimer."),
         t("Versickerung: DWA-A 138 (2005) und DWA-A 138-1 (2024); die neue Ausgabe ist nur aus veröffentlichten Bemessungen bekannt."),
-        t("Nicht enthalten: Baugrubenverbau und Anker, Erdbeben, Pfahlgruppen, Zeitsetzung."))))
+        t("Nicht enthalten: Baugrubenverbau und Anker, Erdbeben, Pfahlgruppen."))))

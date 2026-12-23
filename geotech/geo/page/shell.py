@@ -7,7 +7,7 @@ from geo import example, i18n, report
 from geo.draw import scene
 from geo.i18n import t
 from geo.model import Project, ProjectError, check, from_json, to_json
-from geo.page import calc, lab, model, pit, survey, ui, units, water
+from geo.page import calc, lab, model, pit, settle, survey, ui, units, water
 
 
 def bar():
@@ -149,7 +149,7 @@ def main() -> None:
                     (st.error if f.level == "bad" else st.warning)(f"**{f.where}** · {f.text}")
     else:
         tabs("calc", [(name, lambda items=items, i=i: _modules(i, items)) for i, (name, items) in enumerate((
-            (t("Gründung"), [(t("Flachgründung"), calc.footing_page), (t("Bohrpfahl"), calc.pile_page)]),
+            (t("Gründung"), [(t("Flachgründung"), calc.footing_page), (t("Mehrere Fundamente"), settle.group_page), (t("Zeitsetzung"), settle.time_page), (t("Bohrpfahl"), calc.pile_page)]),
             (t("Baugrube"), [(t("Auftrieb"), pit.uplift_page), (t("Hydraulischer Grundbruch"), pit.heave_page), (t("Wasserhaltung"), pit.dewatering_page)]),
             (t("Böschung & Stützwand"), [(t("Böschung"), calc.slope_page), (t("Stützwand"), calc.wall_page)]),
             (t("Versickerung"), [(t("Versickerung"), water.infiltration_page)]),

@@ -4,9 +4,12 @@ from __future__ import annotations
 import math
 
 from geo import trials
-from geo.calc import dewatering, footing, heave, infiltration, slope, uplift, wall
+from geo.calc import consolidation, dewatering, footing, group, heave, infiltration, slope, uplift, wall
 from geo.calc.trace import Soil, stress
 from geo.i18n import t
+
+
+_NJIT = group.Footing("", 0, 0, 12, 12, 1, 1)
 
 
 def _din4017() -> float:
@@ -38,6 +41,17 @@ def _proctor() -> tuple[float, float]:
     return trials.proctor([[10.12, 1.650, None], [12.96, 1.757, None], [15.46, 1.806, None], [18.69, 1.734, None], [24.81, 1.561, None]]).figure["opt"]
 
 
+def _time(days: float) -> float:
+    """4 m of clay open on both sides, cv 0.75 m²/a, final settlement 125 mm."""
+    kf = .75 / 365 / 86400 * 10 / 1000
+    return 125 * consolidation.Solver([consolidation.Stratum("", 0, 4, 1, kf)], True, True, lambda z: 1.0).degree(days)
+
+
+def _drain(years: float) -> float:
+    """Band drains 100 x 5 mm, 1.5 m triangular, ch 1.5 m²/a: radial consolidation."""
+    return consolidation.Drains(1.5, consolidation.band(.1, .005)).degree(1.5, years)
+
+
 def _inflow(kf: float, height: float, s: float, a: float, b: float) -> float:
     """Inflow with 10 % and 20 % allowance as in both design reports [l/s]."""
     return dewatering.design(dewatering.Aquifer(kf, 0, height), a, b, s, 1).q_max
@@ -62,6 +76,11 @@ def run() -> list[dict]:
         ("Auftrieb eines Kellers, britische Beiwerte: μ", 1.0, uplift.balance(9.81 * 4.5 * 18, 958 + 7.8 / .9, 1.1, .9), 1.0, 3, "Decoding Eurocode 7, 7.4"),
         ("Wasserhaltung 190 × 4 m, H = 5 m, s = 2 m: Q_max [l/s]", 39.6, _inflow(5e-4, 5, 2, 190, 4), .5, 1, "UVP-Verbund, Kap. 11.5, Anlage 5.2.1"),
         ("Wasserhaltung, A_RE = 10 m: Q_max [l/s]", 1.077, _inflow(1e-5, 6, 2.5, 10 * math.sqrt(math.pi), 10 * math.sqrt(math.pi)), .5, 3, "Regierung von Schwaben, 15.6, Anlage 5.1.1"),
+        ("Spannung unter der Mitte, 12 × 12 ft, z = 6 ft [tsf]", 2.804, 4 * float(group.factor(_NJIT, 0, 0, 6.0)), .2, 3, "NJIT CE 443, Example 1"),
+        ("Spannung unter dem Nachbarfundament [tsf]", .226, 4 * float(group.factor(_NJIT, 12, 0, 6.0)), .5, 3, "NJIT CE 443, Example 1"),
+        ("Zeitsetzung, Ton 4 m, nach 1 Jahr [mm]", 61.0, _time(365), .5, 1, "King Saud University, CE 481"),
+        ("Vertikaldräns: F(n)", 2.42, consolidation.Drains(1.5, consolidation.band(.1, .005)).mu, .5, 2, "CEDD Port Works Design Manual 3, D.2"),
+        ("Vertikaldräns: U_h nach 1,05 Jahren", .88, _drain(1.05), .5, 2, "CEDD Port Works Design Manual 3, D.2"),
         ("Mulde, Ausgabe 2005: V [m³]", 4.50, infiltration.trough_volume(150, 15, 5.26e-5 / 2, 60, 87, 1.2), .5, 2, "Stadt Frankenthal, Studernheim West"),
         ("Mulde, Ausgabe 2024: A_S [m²]", 147.7, infiltration.trough_area(849, .2, 6e-7, 1440, 4.4, 1.2, False), .5, 1, "Stadt Templin, Herzfelde"),
         ("Rigole, Ausgabe 2024: L [m]", 54.50, infiltration.trench_length(11006, 6, 1.2, .95, infiltration.Rate(1e-5, False), 360, 16.7, 1.2), .5, 2, "Stadt Templin, Herzfelde"),
