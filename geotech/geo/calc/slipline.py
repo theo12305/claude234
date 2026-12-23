@@ -30,7 +30,9 @@ def utilisation(m: Model, pts, strength, gq: float, n: int = 120) -> float | Non
     weight, phi_t, co, water = got
     fixed, variable = slope._surcharge(m, edges, tan_a > 1e-9, gq)
     u = np.maximum(water - zb, 0.0) * WATER * width
-    pull, pressed = 0.0, np.zeros(len(mid))
+    lake, thrust, _ = slope.lake_forces(m, edges)
+    weight = weight + lake
+    pull, pressed = float(thrust.sum()), np.zeros(len(mid))
     for i, force, cn, sn in slope.nail_forces(m, edges, ze) if m.bars else ():
         pull += force * cn
         pressed[i] += force * sn
@@ -184,10 +186,16 @@ def design(m: Model, situation: str = "BS-P", undrained: bool = False, layer: in
         tr.add(la.name, f"φ_k = {num(0.0 if und else la.phi, 1)}°, {'cu' if und else chr(99) + chr(39)}_k = {num(k, 1)} kN/m²; γ_φ = γ_c = {num(f['m'])}", f"φ_d = {num(phi_d, 2)}°, c_d = {num(k / f['m'], 2)} kN/m²")
     shown = sorted((sign * x, z) for x, z in pts)
     tr.add(t("Gleitlinie (x; z)"), "", "  ".join(f"({num(x)}; {num(z)})" for x, z in shown))
-    tr.add("μ", "Σ (G + P) · tan ϑ / Σ [((G + P − u·b) · tan φ_d + c_d·b) / (cos² ϑ · (1 + μ · tan ϑ · tan φ_d))]", mu, "", 3)
+    if m.lake is not None:
+        lake, thrust, _ = slope.lake_forces(m, np.linspace(pts[0][0], pts[-1][0], 401))
+        tr.add(t("Freies Wasser"), t("Gewicht W auf dem Gelände, in G enthalten"), float(lake.sum()), "kN/m", 1)
+        tr.add("H_W", t("waagerechter Wasserdruck gegen die Böschung"), float(thrust.sum()), "kN/m", 1)
+    tr.add("μ", ("[Σ (G + P) · tan ϑ − H_W] / Σ" if m.lake is not None else "Σ (G + P) · tan ϑ / Σ") + " [((G + P − u·b) · tan φ_d + c_d·b) / (cos² ϑ · (1 + μ · tan ϑ · tan φ_d))]", mu, "", 3)
     tr.add(t("zum Vergleich: globale Sicherheit"), t("ohne Teilsicherheitsbeiwerte, eigene Gleitlinie") if line is None else t("ohne Teilsicherheitsbeiwerte"), 1 / f_char, "", 2)
     notes.append(t("Vereinfachtes Verfahren nach Janbu ohne Korrekturbeiwert f0: in der Regel auf der sicheren Seite, meist 5 bis 10 % ungünstiger als genauere Verfahren."))
     if m.water:
         notes.append(t("Porenwasserdruck hydrostatisch unter dem Grundwasserspiegel."))
+    if m.lake is not None:
+        notes.insert(0, slope.lake_note())
     kind = t("Anfangszustand (cu)") if undrained else t("Endzustand (φ', c')")
     return Result([Check(t("Geländebruch"), mu, kind)], tr, notes, shown, 1 / f_char)

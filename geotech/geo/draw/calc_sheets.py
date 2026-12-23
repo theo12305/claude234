@@ -141,8 +141,19 @@ def slope_sheet(m: slope.Model, r=None, line=None) -> Scene:
         s.poly([pt(x, z) for x, z in zip(grid, lower)], closed=False, width=.15, colour=GREY, dash=(2, 1))
         upper = lower
     s.poly([pt(x, z) for x, z in m.surface], closed=False, width=.5)
-    if m.water:
-        s.poly([pt(x, max(low_show, min(at(sorted(m.water), x), at(m.surface, x)))) for x in grid], closed=False, width=.3, colour=BLUE, dash=(3, 1))
+    way = -1 if m.flip else 1
+    if m.lake is not None:
+        wet = [x for x in grid if way * x < m.shore]
+        if m.shore < math.inf:
+            wet = sorted([*wet, way * m.shore])
+        s.poly([pt(x, m.lake) for x in (wet[0], wet[-1])] + [pt(x, at(m.surface, x)) for x in wet[::-1]], fill="#cfe5f5", colour=None)
+        s.line(*pt(wet[0], m.lake), *pt(wet[-1], m.lake), .4, BLUE)
+        s.text(pt(wet[0], 0)[0] + 2 if way > 0 else pt(wet[-1], 0)[0] - 2, pt(0, m.lake)[1] - 1.2, t("Freies Wasser") + f" {num(m.lake)} m", 2,
+               anchor="start" if way > 0 else "end", colour=BLUE)
+        s.poly([pt(x, z) for x, z in m.surface], closed=False, width=.5)
+    if m.water or m.lake is not None:
+        level = {x: max(at(sorted(m.water), x) if m.water else -math.inf, -math.inf if m.lake is None else m.lake) for x in grid}
+        s.poly([pt(x, max(low_show, min(level[x], at(m.surface, x)))) for x in grid if way * x >= m.shore], closed=False, width=.3, colour=BLUE, dash=(3, 1))
     for o in m.loads:
         n = max(2, round((o.x1 - o.x0) * k / 5))
         for i in range(n + 1):
@@ -152,7 +163,6 @@ def slope_sheet(m: slope.Model, r=None, line=None) -> Scene:
                 _arrow(s, px, py - 6, px, py - .3, width=.25)
         px, py = pt((o.x0 + o.x1) / 2, at(m.surface, (o.x0 + o.x1) / 2))
         s.text(px, py - 7.2, f"{num(o.p, 1)} kN/m² ({'g' if o.permanent else 'q'})", 2, anchor="middle", colour=RED)
-    way = -1 if m.flip else 1
     for hx, hz, tx, tz, *_ in m.bars:
         s.line(*pt(way * hx, hz), *pt(way * tx, tz), .55, INK)
         s.circle(*pt(way * hx, hz), .8, fill=INK, colour=None)

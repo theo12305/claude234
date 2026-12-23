@@ -202,3 +202,58 @@ def test_pile_by_hand():
 def test_pile_below_the_exploration_is_refused():
     with pytest.raises(Refusal):
         pile.design([SAND], 0.0, 25.0, 1.0, 1000, 0)
+
+
+# ---------------------------------------------------------------- open water in front of the slope
+
+def _lakes(lake, buoyant=False, flip=False, crest=5.0, c=5.0):
+    """Slope 1:2 below open water. ``buoyant``: the same without water, but with the buoyant unit weight."""
+    pts, base = [(-20, 0), (0, 0), (crest * 2, crest), (crest * 2 + 25, crest)], [(-20, -8), (crest * 2 + 25, -8)]
+    if flip:
+        pts, base = [(-x, z) for x, z in pts[::-1]], [(-x, z) for x, z in base[::-1]]
+    wet = Soil("a", 0, 1, 9 if buoyant else 19, 9, 27.5, c, 30, cohesive=True)
+    layers = [(wet, base)]
+    if buoyant and lake < crest:            # dry above the level, buoyant below
+        level = [(pts[0][0], lake), (pts[-1][0], lake)]
+        layers = [(Soil("b", 0, 1, 19, 9, 27.5, c, 30, cohesive=True), level), (wet, base)]
+    return slope.Model(pts, layers, lake=None if buoyant else lake)
+
+
+@pytest.mark.parametrize("lake", [2.0, 4.0, 5.0, 9.0])
+def test_open_water_equals_buoyant_weight(lake):
+    """Level water on both sides of the slope surface is the same as a dry slope with buoyant weights (Archimedes)."""
+    wet, dry = _lakes(lake), _lakes(lake, True)
+    st, sd = (slope._strength(m, False, 1.25) for m in (wet, dry))
+    rng, tried = np.random.default_rng(3), 0
+    while tried < 60:
+        x1, x2 = rng.uniform(-10, 6), rng.uniform(8, 30)
+        z1, z2 = (float(np.interp(x, wet.gx, wet.gz)) for x in (x1, x2))
+        if x2 < x1 + 2 or z2 <= z1:
+            continue
+        c = slope._circle(x1, z1, x2, z2, rng.uniform(.05, .4) * math.hypot(x2 - x1, z2 - z1))
+        a, b = (slope.utilisation(m, c, v, 1.3, 400) if c else None for m, v in ((wet, st), (dry, sd)))
+        if a is None or b is None:
+            continue
+        tried += 1
+        assert a == pytest.approx(b, rel=.01)
+    line = [(-3, 0), (2, -2), (9, -1), (16, 5)]
+    from geo.calc import slipline
+    assert slipline.utilisation(wet, line, st, 1.3, 800) == pytest.approx(slipline.utilisation(dry, line, sd, 1.3, 800), rel=.01)
+
+
+def test_open_water_designs():
+    dry, wet = slope.design(_lakes(4, True)), slope.design(_lakes(4))
+    assert wet.checks[0].mu == pytest.approx(dry.checks[0].mu, rel=.01)
+    assert slope.design(_lakes(4, flip=True)).checks[0].mu == pytest.approx(wet.checks[0].mu, rel=1e-3)
+    # groundwater as high as before but no water in front: rapid drawdown is worse
+    down = slope.design(slope.Model([(-20, 0), (0, 0), (10, 5), (35, 5)], _lakes(4).layers, [(-20, 4), (35, 4)]))
+    assert down.checks[0].mu > wet.checks[0].mu * 1.2
+    with pytest.raises(Refusal):
+        _lakes(0.0)
+
+
+def test_long_submerged_slope():
+    """Without cohesion a slope under water is as steep as a dry one: mu = tan(beta) / tan(phi_d)."""
+    want = .5 / (math.tan(math.radians(27.5)) / 1.25)
+    m = _lakes(30, crest=20, c=0)
+    assert slope.design(m).checks[0].mu == pytest.approx(want, rel=.04)

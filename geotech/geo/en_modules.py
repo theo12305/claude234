@@ -780,4 +780,21 @@ EN = {
     "Filter: Terzaghi, NRCS (NEH 633, Kap. 26), Kenney und Lau.": "Filter: Terzaghi, NRCS (NEH 633, ch. 26), Kenney and Lau.",
     "Pumpversuche: Thiem, Theis, Cooper-Jacob; Slugtest nach Hvorslev. Plattendruckversuch nach DIN 18134.": "Pumping tests: Thiem, Theis, Cooper-Jacob; slug test after Hvorslev. Plate load test according to DIN 18134.",
     "Messreihen: Endsetzung nach dem Hyperbelverfahren, ohne Kriechen.": "Monitoring: final settlement by the hyperbolic method, without creep.",
+
+    # slope: open water in front
+    "Das Grundwasser wird mindestens so hoch angesetzt wie das freie Wasser. Für den ungünstigsten Fall den niedrigsten Wasserstand eingeben.":
+        "The groundwater is taken at least as high as the open water. Enter the lowest water level for the least favourable case.",
+    "Das freie Wasser muss höher stehen als das Gelände vor der Böschung.": "The open water must stand higher than the ground in front of the slope.",
+    "Das freie Wasser stützt die Böschung. Auch den niedrigsten Wasserstand und eine schnelle Absenkung rechnen: Dann fehlt die Stütze, während das Grundwasser in der Böschung noch hoch steht.":
+        "The open water supports the slope. Also calculate the lowest water level and a rapid drawdown: the support is then missing while the groundwater in the slope is still high.",
+    "Freies Wasser": "Open water",
+    "Freies Wasser vor der Böschung": "Open water in front of the slope",
+    "Freies Wasser, Höhe z": "Open water, level z",
+    "Gewicht W auf dem Gelände, in G enthalten": "Weight W on the ground surface, included in G",
+    "Höhe des freien Wassers": "Level of the open water",
+    "See, Fluss oder geflutete Grube vor dem Böschungsfuß. Ohne diese Angabe endet das Grundwasser an der Geländeoberfläche.":
+        "Lake, river or flooded pit in front of the toe of the slope. Without this entry the groundwater ends at the ground surface.",
+    "Wasserdruck H gegen die Böschung: Σ H · (z_M − z) / r": "Water pressure H against the slope: Σ H · (z_M − z) / r",
+    "Wasserstand über dem Böschungsfuß": "Water level above the toe of the slope",
+    "waagerechter Wasserdruck gegen die Böschung": "Horizontal water pressure against the slope",
 }

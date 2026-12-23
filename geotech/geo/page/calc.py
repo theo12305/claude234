@@ -252,7 +252,20 @@ def _simple_slope(d: dict, scope: str, col: ground.Column) -> slope.Model | None
         zw = -col.water
         water = [(lo, min(zw, foot)), (0.0, min(zw, foot)), (run + 1.5 * h, zw), (hi, zw)] if zw > foot else [(lo, zw), (hi, zw)]
     loads = [slope.Surcharge(run + x0, run + x0 + wide, p)] if p else []
-    return slope.Model([(lo, foot), (0.0, foot), (run, crest), (hi, crest)], layers, water, loads)
+    lake = _lake(d, scope, "lakez", t("Wasserstand über dem Böschungsfuß"), "m", round(h / 2, 2))
+    if lake is False:
+        return None
+    return slope.Model([(lo, foot), (0.0, foot), (run, crest), (hi, crest)], layers, water, loads, lake=None if lake is None else foot + lake)
+
+
+def _lake(d: dict, scope: str, name: str, label: str, unit: str, start: float) -> float | None | bool:
+    """Level of open water in front of the slope; None without water, False while the field is empty."""
+    if not ui.switch(d, "lake", t("Freies Wasser vor der Böschung"), False, scope=scope, help=t(
+            "See, Fluss oder geflutete Grube vor dem Böschungsfuß. Ohne diese Angabe endet das Grundwasser an der Geländeoberfläche.")):
+        return None
+    level = ui.field(d, name, label, start, unit, scope=scope, help=t(
+        "Das Grundwasser wird mindestens so hoch angesetzt wie das freie Wasser. Für den ungünstigsten Fall den niedrigsten Wasserstand eingeben."))
+    return False if level is None else level
 
 
 def _section_slope(d: dict, scope: str) -> tuple[slope.Model, list] | None:
@@ -307,7 +320,11 @@ def _section_slope(d: dict, scope: str) -> tuple[slope.Model, list] | None:
     elif not ui.switch(d, f"dry.{sid}", t("kein Grundwasser im Einflussbereich"), False, scope=scope):
         st.error(t("Im Schnitt fehlen Wasserstände. Grundwasser eingeben oder „kein Grundwasser“ bestätigen."))
         return None
-    return slope.Model(pts, layers, water, [slope.Surcharge(a, b, q)] if q and b > a else []), g.units
+    ends = sorted((pts[0][1], pts[-1][1]))
+    lake = _lake(d, scope, f"lakez.{sid}", t("Höhe des freien Wassers"), "m NHN", round(sum(ends) / 2, 2))
+    if lake is False:
+        return None
+    return slope.Model(pts, layers, water, [slope.Surcharge(a, b, q)] if q and b > a else [], lake=lake), g.units
 
 
 def replace_soil(u) -> Soil:
@@ -403,7 +420,7 @@ def slope_page() -> None:
             fine = any(la.cohesive for la, _ in m.layers)
             state = ui.choice(d, "state", t("Festigkeit bindiger Schichten"), ["both", "end", "start"], "both",
                               {"both": t("beide, ungünstigere"), "end": t("Endzustand (φ', c')"), "start": t("Anfangszustand (cu)")}, scope=scope)
-        stamp = json.dumps([m.surface, [(asdict(la), b) for la, b in m.layers], m.water, [asdict(o) for o in m.loads], sit, state,
+        stamp = json.dumps([m.surface, [(asdict(la), b) for la, b in m.layers], m.water, m.lake, [asdict(o) for o in m.loads], sit, state,
                             d["min_depth"]], default=float)
         try:
             method, layer, given = _slope_method(d, scope, m)
@@ -437,6 +454,8 @@ def slope_page() -> None:
 
 def _slope_inputs(m: slope.Model) -> list[tuple[str, str]]:
     out = [(t("Geländelinie (x; z)"), "  ".join(f"({num(x)}; {num(z)})" for x, z in m.surface[:12]))]
+    if m.lake is not None:
+        out.append((t("Freies Wasser, Höhe z"), f"{num(m.lake)} m"))
     if m.nails:
         n = m.nails[0]
         out.append((t("Bodennägel: Höhe z; Länge [m]"), "  ".join(f"({num(v.z)}; {num(v.length)})" for v in m.nails)))

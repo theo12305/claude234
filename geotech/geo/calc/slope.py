@@ -15,6 +15,11 @@ from geo.calc.trace import FACTORS, WATER, Check, Refusal, Soil, Trace, need
 from geo.i18n import num, t
 
 
+def lake_note() -> str:
+    return t("Das freie Wasser stützt die Böschung. Auch den niedrigsten Wasserstand und eine schnelle Absenkung rechnen: Dann fehlt die Stütze, "
+             "während das Grundwasser in der Böschung noch hoch steht.")
+
+
 @dataclass
 class Surcharge:
     x0: float
@@ -38,12 +43,14 @@ class Nail:
 @dataclass
 class Model:
     """``surface`` and every layer base are polylines [(x, z)] over the same range of x; the last base is the
-    explored depth. ``water`` is a polyline or None."""
+    explored depth. ``water`` is a polyline or None. ``lake``: height of open water in front of the toe or None; it presses
+    on the ground, and the groundwater is taken at least as high."""
     surface: list[tuple[float, float]]
     layers: list[tuple[Soil, list[tuple[float, float]]]]
     water: list[tuple[float, float]] | None = None
     loads: list[Surcharge] = field(default_factory=list)
     nails: list[Nail] = field(default_factory=list)
+    lake: float | None = None
 
     def __post_init__(self):
         x = [p[0] for p in self.surface]
@@ -59,6 +66,12 @@ class Model:
         self.gx, self.gz = line(self.surface)
         self.bases = [line(b) for _, b in self.layers]
         self.wl = line(self.water) if self.water else None
+        self.shore = -math.inf              # the ground left of it is below open water
+        if self.lake is not None:
+            if self.lake <= self.gz[0] + 1e-6:
+                raise Refusal(t("Das freie Wasser muss höher stehen als das Gelände vor der Böschung."))
+            i = int(np.argmax(self.gz >= self.lake)) if (self.gz >= self.lake).any() else 0
+            self.shore = float(np.interp(self.lake, self.gz[i - 1:i + 1], self.gx[i - 1:i + 1])) if i else math.inf
         self.strips = [((-o.x1, -o.x0) if self.flip else (o.x0, o.x1), o.p, o.permanent) for o in self.loads]
         self.place_nails()
 
@@ -109,7 +122,10 @@ def _columns(m: Model, edges, zb, strength):
     top = np.interp(x, m.gx, m.gz)
     if (zb > top + 1e-6).any():
         return None
-    water = np.minimum(np.interp(x, *m.wl), top) if m.wl else np.full(n, -1e9)
+    water = np.interp(x, *m.wl) if m.wl else np.full(n, -1e9)
+    if m.lake is not None:
+        water = np.maximum(water, m.lake)
+    water = np.where(x < m.shore, water if m.lake is None else m.lake, np.minimum(water, top))
     weight, upper = np.zeros(n), top.copy()
     phi_t, co = np.full(n, np.nan), np.full(n, np.nan)
     for k, (bx, bz) in enumerate(m.bases):
@@ -124,6 +140,18 @@ def _columns(m: Model, edges, zb, strength):
     if np.isnan(phi_t).any():
         return None  # below the explored depth
     return weight * np.diff(edges), phi_t, co, water
+
+
+def lake_forces(m: Model, edges):
+    """Open water on the surface of each slice [kN/m]: weight, thrust into the slope and height of the thrust."""
+    x = np.minimum(edges, m.shore)
+    ground = np.interp(x, m.gx, m.gz)
+    if m.lake is None:
+        zero = np.zeros(len(edges) - 1)
+        return zero, zero, zero
+    over = np.maximum(m.lake - ground, 0.0)
+    mean = WATER * (over[:-1] + over[1:]) / 2
+    return mean * np.diff(x), mean * np.diff(ground), (ground[:-1] + ground[1:]) / 2
 
 
 def _surcharge(m: Model, edges, pushes, gq: float):
@@ -173,7 +201,9 @@ def utilisation(m: Model, c: Circle, strength, gq: float, n: int = 40) -> float 
     weight, phi_t, co, water = got
     fixed, variable = _surcharge(m, edges, s > 0, gq)
     u = np.maximum(water - zb, 0.0) * WATER * width
-    held, pressed = 0.0, np.zeros(n)
+    lake, thrust, high = lake_forces(m, edges)
+    weight = weight + lake
+    held, pressed = float((thrust * (c.z - high)).sum()) / c.r, np.zeros(n)
     for i, force, cn, sn in nail_forces(m, edges, ze) if m.bars else ():
         held += force * (cos[i] * cn - sin[i] * sn)         # share along the slip surface
         pressed[i] += force * sn
@@ -312,6 +342,8 @@ def design(m: Model, situation: str = "BS-P", undrained: bool = False, min_depth
         notes.insert(0, t("Die maßgebende Gleitfläche liegt an der Erkundungstiefe. Tiefere Gleitflächen können ungünstiger sein."))
     if m.water:
         notes.append(t("Porenwasserdruck hydrostatisch unter dem Grundwasserspiegel."))
+    if m.lake is not None:
+        notes.insert(0, lake_note())
     sign = -1 if m.flip else 1
     tr = Trace()
     tr.head(t("Geländebruch nach Bishop, GEO-3"))
@@ -324,7 +356,12 @@ def design(m: Model, situation: str = "BS-P", undrained: bool = False, min_depth
     rows = _slices(m, c, strength, f["q3"], fine)
     if m.bars:
         tr.add(t("Nägel"), t("haltender Anteil Σ N · cos (ϑ + ε)"), held(m, c), "kN/m", 1)
-    tr.add("E_M / r", "Σ (G + P) · sin ϑ" + (" − Σ N · cos (ϑ + ε)" if m.bars else ""), rows[0], "kN/m", 1)
+    if m.lake is not None:
+        edges = np.linspace(c.x1, c.x2, 241)
+        lake, thrust, high = lake_forces(m, edges)
+        tr.add(t("Freies Wasser"), t("Gewicht W auf dem Gelände, in G enthalten"), float(lake.sum()), "kN/m", 1)
+        tr.add("M_W / r", t("Wasserdruck H gegen die Böschung: Σ H · (z_M − z) / r"), float((thrust * (c.z - high)).sum()) / c.r, "kN/m", 1)
+    tr.add("E_M / r", "Σ (G + P) · sin ϑ" + (" − M_W / r" if m.lake is not None else "") + (" − Σ N · cos (ϑ + ε)" if m.bars else ""), rows[0], "kN/m", 1)
     tr.add("R_M / r", "Σ [(G + P − u·b) · tan φ_d + c_d·b] / (cos ϑ + μ · tan φ_d · sin ϑ)", rows[1], "kN/m", 1)
     tr.add("μ", "E_M / R_M", fine, "", 3)
     tr.add(t("Lamellen"), t("Unterschied zwischen 60 und 240 Lamellen"), abs(mu / fine - 1) * 100, "%", 2)
@@ -357,5 +394,6 @@ def _slices(m, c, strength, gq, mu) -> tuple[float, float]:
     s = ((edges[:-1] + edges[1:]) / 2 - c.x) / c.r
     weight = _columns(m, edges, c.z - c.r * np.sqrt(1 - s * s), strength)[0]
     fixed, variable = _surcharge(m, edges, s > 0, gq)
-    drive = float(((weight + fixed + variable) * s).sum()) - held(m, c)
+    lake, thrust, high = lake_forces(m, edges)
+    drive = float(((weight + lake + fixed + variable) * s).sum()) - float((thrust * (c.z - high)).sum()) / c.r - held(m, c)
     return drive, drive / mu

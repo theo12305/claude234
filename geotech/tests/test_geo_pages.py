@@ -116,7 +116,8 @@ def test_slope_search():
 
 
 @pytest.mark.parametrize("module, store, values", [
-    ("Böschung", "slope", {"method": "block", "nailed": True}), ("Böschung", "slope", {"method": "line"}), ("Stützwand", "wall", {"kind": "gabione", "stepped": "back"}),
+    ("Böschung", "slope", {"method": "block", "nailed": True}), ("Böschung", "slope", {"method": "line"}),
+    ("Böschung", "slope", {"lake": True}), ("Böschung", "slope", {"lake": True, "method": "block"}), ("Stützwand", "wall", {"kind": "gabione", "stepped": "back"}),
     ("Stützwand", "wall", {"kind": "gewicht", "raised": .5}), ("Pfahl quer belastet", "lateral", {"fixed": "fixed", "ks": "linear", "mg": 50.0}), ("Balken auf Boden", "beam", {"mode": "own"})])
 def test_every_variant(module, store, values):
     at = _open()
@@ -125,6 +126,17 @@ def test_every_variant(module, store, values):
     if module == "Böschung":
         _button(at, "calculate")
     assert "class='answer'" in _html(at) and not at.error
+
+
+def test_open_water_in_a_section():
+    at = _open()
+    p = at.session_state["project"]
+    for u in p.units:                       # the peat of the example has no strength on purpose
+        u.phi, u.c = u.phi or 20.0, u.c or 2.0
+    p.calc["slope"] = {"mode": "section", "lake": True, "state": "end"}
+    _go(at, next(v for v in _places("de") if v[3] == "Böschung"))
+    _button(at, "calculate")
+    assert not at.error and "class='answer'" in _html(at) and "Freies Wasser" in _html(at)
 
 
 @pytest.mark.parametrize("lang", ["de", "en"])
