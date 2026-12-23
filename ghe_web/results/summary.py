@@ -121,8 +121,8 @@ def field_plan(ctx: Ctx) -> None:
     if entered is not None and entered.variant == found.variant == "custom" and \
             len(entered.values["points"]) > len(used):
         available = result_charts.field_positions(entered.values, "custom")
-    st.altair_chart(result_charts.field_plan(used, available, ctx.result.borehole_length), width="content",
-                    key="answer_field_plan")
+    with st.container(key="answer_field_plan", width="content"):
+        look.show_chart(result_charts.field_plan(used, available, ctx.result.borehole_length), width="content")
 
 
 def key_results_table(key) -> None:
