@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import re
 import zipfile
 
 import pandas as pd
@@ -15,18 +16,38 @@ from ghe_web.inputs import SectionInput
 from ghe_web.inputs import registry as input_registry
 
 
+_NUMBER = re.compile(r"^([+-]?\d[\d.,]*)(?:\s*(\S.*))?$")
+
+
+def split_value(text: str) -> tuple[object, str]:
+    """A formatted key result as (number, unit), e.g. "325.7 m" -> (325.7, "m"), "1.234,5 MWh" (German) ->
+    (1234.5, "MWh"), so the workbook holds numbers that can be calculated with. Other text stays as it is."""
+    match = _NUMBER.match(text.strip())
+    unit = (match.group(2) or "") if match else ""
+    if not match or any(c.isdigit() for c in unit):
+        return text, ""
+    number = match.group(1)
+    thousands, decimal = (".", ",") if i18n.language() == "de" else (",", ".")
+    try:
+        value = float(number.replace(thousands, "").replace(decimal, "."))
+    except ValueError:
+        return text, ""
+    return (int(value) if value.is_integer() and decimal not in number else value), unit
+
+
 def summary_table(result: model.SizingResult, inputs: dict[str, SectionInput], name: str = "") -> pd.DataFrame:
+    """The answer and the key results, numbers in their own column next to the unit."""
     key = analysis.key_results(result, inputs)
     project, field = t("Project"), t("Borefield")
-    rows = [(project, t("Name"), name.strip() or "-", ""),
-            (project, t("Date"), pdf_report._today(), ""),
-            (project, t("Calculation"), t(METHOD[result.sizing_method]), ""),
-            (field, t("Borehole length"), fmt("{x:.1f} m", x=result.borehole_length), ""),
-            (field, t("Number of boreholes"), str(result.number_of_boreholes), ""),
-            (field, t("Total borehole length"), fmt("{x:,.0f} m", x=result.total_length), "")]
-    rows += [(group, label, value, note) for group, (label, value, note) in zip(key.groups, key.rows)]
-    rows += [(t("Warning"), "", w, "") for w in key.warnings]
-    return pd.DataFrame(rows, columns=[t("Group"), t("Item"), t("Value"), t("Note")])
+    rows = [(project, t("Name"), name.strip() or "-", "", ""),
+            (project, t("Date"), pdf_report._today(), "", ""),
+            (project, t("Calculation"), t(METHOD[result.sizing_method]), "", ""),
+            (field, t("Borehole length"), round(float(result.borehole_length), 2), "m", ""),
+            (field, t("Number of boreholes"), int(result.number_of_boreholes), "", ""),
+            (field, t("Total borehole length"), round(float(result.total_length), 1), "m", "")]
+    rows += [(group, label, *split_value(value), note) for group, (label, value, note) in zip(key.groups, key.rows)]
+    rows += [(t("Warning"), "", w, "", "") for w in key.warnings]
+    return pd.DataFrame(rows, columns=[t("Group"), t("Item"), t("Value"), t("Unit"), t("Note")])
 
 
 def inputs_table(inputs: dict[str, SectionInput], sized: bool = False) -> pd.DataFrame:

@@ -268,3 +268,22 @@ def test_sizing_the_count_on_an_irregular_field_spreads_the_boreholes():
     assert few["lengths"] == tuple(80.0 + points.index(p) for p in few["points"])  # each keeps its length
     more = set(model._with_field(inputs, 7)["borefield"].values["points"])
     assert set(few["points"]) <= more  # a larger field only adds boreholes
+
+
+def test_excel_summary_holds_numbers_with_units_beside_them():
+    from ghe_web import i18n
+    from ghe_web.downloads import excel
+    assert excel.split_value("325.7 m") == (325.7, "m")
+    assert excel.split_value("-1.25 °C") == (-1.25, "°C")
+    assert excel.split_value("+0.4 K") == (0.4, "K")
+    assert excel.split_value("1,234 MWh") == (1234, "MWh")
+    assert excel.split_value("passed") == ("passed", "")
+    assert excel.split_value("12 MWh extracted, 3 MWh injected") == ("12 MWh extracted, 3 MWh injected", "")
+    with i18n.using("de"):
+        assert excel.split_value("1.234,5 MWh") == (1234.5, "MWh")
+    inputs = model.default_inputs()
+    table = excel.summary_table(model.size(inputs), inputs)
+    values = dict(zip(table["Item"], zip(table["Value"], table["Unit"])))
+    assert isinstance(values["Borehole length"][0], float) and values["Borehole length"][1] == "m"
+    assert isinstance(values["Lowest average fluid temperature"][0], float)
+    assert values["Lowest average fluid temperature"][1] == "°C"
