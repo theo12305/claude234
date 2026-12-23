@@ -329,6 +329,9 @@ def blocks(v) -> list:
         ("h3", "Blockgleiten und vorgegebene Gleitlinie"),
         ("p", "Liegt eine dünne schwache Schicht im Hang, ein Tonband oder eine alte Gleitfläche, dann folgt die Rutschung dieser Schicht und nicht einem Kreis. Dafür gibt es das Verfahren von **Janbu**, das beliebige Linienzüge erlaubt. Die App sucht den "
               "ungünstigsten Block auf der gewählten Schicht oder rechnet eine Linie nach, die aus Kartierung oder Inklinometern bekannt ist. Das Verfahren liegt meist 5 bis 10 % auf der sicheren Seite."),
+        ("h3", "Freies Wasser vor der Böschung"),
+        ("p", "Ein See oder eine geflutete Grube drückt gegen den Hang und stützt ihn. Unter Wasser zählt vom Boden außerdem nur das Gewicht unter Auftrieb. Die App setzt dafür das Gewicht des Wassers auf dem Gelände und seinen waagerechten Druck an. "
+              "Gefährlich wird es, wenn der See schnell sinkt: Die Stütze ist weg, aber im Hang steht das Grundwasser noch hoch. Deshalb immer auch den niedrigsten Wasserstand rechnen."),
         ("h3", "Bodennägel"),
         ("p", "Stahlstäbe im Hang wirken erst, wenn sich der Boden bewegt. Zählen darf nur die Kraft, die der Nagel **hinter** der Gleitfläche in den festen Boden einleiten kann, höchstens die Zugfestigkeit des Stahls."),
         ("care", "Nur untersuchte Gleitflächen können gefunden werden. Wer eine schwache Schicht kennt, sollte sie immer zusätzlich als Block rechnen. Der Wasserdruck ist hydrostatisch angesetzt, artesischer Druck ist nicht enthalten."),

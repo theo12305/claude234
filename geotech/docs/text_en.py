@@ -329,6 +329,9 @@ def blocks(v) -> list:
         ("h3", "Block sliding and given slip line"),
         ("p", "If there is a thin weak layer in the slope, a clay seam or an old sliding surface, the slide follows this layer and not a circle. For this there is **Janbu's** method, which allows any polygon. The app looks for the "
               "least favourable block on the chosen layer or checks a line that is known from mapping or inclinometers. The method is usually 5 to 10 % on the safe side."),
+        ("h3", "Open water in front of the slope"),
+        ("p", "A lake or a flooded pit presses against the slope and supports it. Under water, only the buoyant weight of the soil counts as well. For this the app takes the weight of the water on the ground surface and its horizontal pressure. "
+              "It becomes dangerous when the lake drops quickly: the support is gone, but the groundwater in the slope is still high. So always check the lowest water level too."),
         ("h3", "Soil nails"),
         ("p", "Steel bars in a slope only work when the soil moves. Only the force counts that the nail can transfer into the firm soil **behind** the sliding surface, at most the tensile strength of the steel."),
         ("care", "Only sliding surfaces that are examined can be found. Anyone who knows of a weak layer should always check it as a block as well. The water pressure is taken as hydrostatic, artesian pressure is not included."),
