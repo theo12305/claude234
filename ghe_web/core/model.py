@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 from GHEtool import Borefield
 
-from ghe_web.core import gfunctions
+from ghe_web.core import geometry, gfunctions
 from ghe_web.i18n import t
 from ghe_web.inputs import SectionInput
 from ghe_web.inputs import registry as input_registry
@@ -228,17 +228,18 @@ def hourly_temperature_table(borefield: Borefield) -> pd.DataFrame:
 
 
 def _with_field(inputs: dict[str, SectionInput], field) -> dict[str, SectionInput]:
-    """The inputs with another borefield: a grid (N_1, N_2) of the rectangular field or the first k positions of the
-    irregular one; the length is sized."""
+    """The inputs with another borefield: a grid (N_1, N_2) of the rectangular field or k of the positions of the
+    irregular one, spread over the whole field (``geometry.spread_order``); the length is sized."""
     out = copy.deepcopy(inputs)
     out["calculation"] = SectionInput("size", {})
     bf = out["borefield"]
     if bf.variant == "rectangular":
         bf.values["N_1"], bf.values["N_2"] = field
     else:
-        bf.values["points"] = tuple(bf.values["points"][:field])
+        keep = sorted(geometry.spread_order(bf.values["points"])[:field])  # in the order they were entered
+        bf.values["points"] = tuple(bf.values["points"][k] for k in keep)
         if bf.values.get("lengths"):
-            bf.values["lengths"] = tuple(bf.values["lengths"][:field])
+            bf.values["lengths"] = tuple(bf.values["lengths"][k] for k in keep)
     return out
 
 
@@ -247,7 +248,7 @@ MAX_SEARCHED = 400  # boreholes: larger fields take minutes to calculate
 
 def field_candidates(inputs: dict[str, SectionInput]) -> list:
     """Fields with more and more boreholes. Rectangular: grids with about the proportions entered (N_1 : N_2),
-    at most 50 per side; irregular: the first 1, 2, ... positions."""
+    at most 50 per side; irregular: 1, 2, ... of the positions, spread over the field."""
     bf = inputs["borefield"].values
     if inputs["borefield"].variant != "rectangular":
         return list(range(1, len(bf["points"]) + 1))

@@ -253,3 +253,18 @@ def test_reports_show_the_sized_length_not_the_start_value():
     assert len(row) == 1 and float(row.iloc[0, 2]) == pytest.approx(result.borehole_length, abs=0.01)
     blocks = dict(pdf_report._input_rows(shown, sized=True))
     assert any(label == "Borehole length (sized)" for label, _ in blocks["Borefield"])
+
+
+def test_sizing_the_count_on_an_irregular_field_spreads_the_boreholes():
+    points = tuple((6.0 * i, 6.0 * j) for j in range(6) for i in range(10))  # 60 positions, 54 m × 30 m
+    inputs = model.default_inputs()
+    v = input_registry.get("borefield").variant("custom").defaults()
+    v.update(points=points, lengths=tuple(float(80 + k) for k in range(60)))
+    inputs["borefield"] = SectionInput("custom", v)
+    few = model._with_field(inputs, 6)["borefield"].values
+    xs, ys = zip(*few["points"])
+    assert max(xs) - min(xs) > 40 and max(ys) - min(ys) > 20  # over the whole field, not the first row
+    assert [points.index(p) for p in few["points"]] == sorted(points.index(p) for p in few["points"])
+    assert few["lengths"] == tuple(80.0 + points.index(p) for p in few["points"])  # each keeps its length
+    more = set(model._with_field(inputs, 7)["borefield"].values["points"])
+    assert set(few["points"]) <= more  # a larger field only adds boreholes

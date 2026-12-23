@@ -51,7 +51,8 @@ def searched_field(page: Page, ctx) -> None:
                  "Borefield step still shows {e1} × {e2}).", h=h_max, n1=found.values["N_1"], n2=found.values["N_2"],
                  e1=entered["N_1"], e2=entered["N_2"])
     else:
-        text = t("Number of boreholes sized for at most {h:g} m: the first {n} of the {total} positions.", h=h_max,
+        text = t("Number of boreholes sized for at most {h:g} m: {n} of the {total} positions, spread over the "
+                 "field.", h=h_max,
                  n=len(found.values["points"]), total=len(source["borefield"].values["points"]))
     with st.container(horizontal=True, vertical_alignment="center", key="searched_field"):
         st.info(text, icon=":material/grid_view:", width="stretch")
