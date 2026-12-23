@@ -338,17 +338,8 @@ def fits_at_length(inputs: dict[str, SectionInput], length: float) -> bool:
 
 
 def _temperatures_within_limits(borefield: Borefield, inputs: dict[str, SectionInput]) -> bool:
-    """The limits of the last temperature calculation, compared like GHEtool's sizing: the average fluid, or the
-    inlet or outlet temperature when the sizing is set up for those (``size_based_on``)."""
-    r = borefield.results
-    based_on = getattr(borefield._calculation_setup, "size_based_on", "average")
-    if based_on in ("inlet", "outlet"):
-        coldest = np.asarray(getattr(r, f"peak_extraction_{based_on}"))
-        warmest = np.asarray(getattr(r, f"peak_injection_{based_on}"))
-    else:
-        coldest, warmest = np.asarray(r.peak_extraction), np.asarray(r.peak_injection)
-    tol = 1e-6
-    return bool(np.min(coldest) >= borefield.Tf_min - tol and np.max(warmest) <= borefield.Tf_max + tol)
+    """The limits of the last temperature calculation, the same as the final sizing keeps (``within_limits``)."""
+    return within_limits(borefield, inputs)
 
 
 def _entered_count(inputs: dict[str, SectionInput]) -> int:

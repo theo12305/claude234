@@ -114,7 +114,8 @@
       "variant": "average_fluid",
       "values": {
         "T_min": 0.0,
-        "T_max": 17.0
+        "T_max": 17.0,
+        "T_min_inlet": -3.0
       }
     },
     "calculation": {
