@@ -36,7 +36,7 @@ class _Formatter(string.Formatter):
 _FORMATTER = _Formatter()
 
 
-def t(text: str, **values) -> str:
+def t(text: str, /, **values) -> str:
     out = EN.get(text, text) if language() == "en" else text
     return _FORMATTER.format(out, **values) if values else out
 

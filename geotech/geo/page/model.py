@@ -99,7 +99,7 @@ def model3d() -> None:
         shown = st.pills(t("Schichten"), list(names), format_func=names.get, selection_mode="multi", default=list(names),
                          key=f"{k}.units.{'.'.join(names)}")
     with c[1]:
-        ex = st.slider(t("Überhöhung"), 1.0, 20.0, 5.0, .5, key=f"{k}.ex")
+        ex = st.slider(t("Überhöhung"), 1.0, 20.0, view3d.exaggeration(g), .5, key=f"{k}.ex")
     with c[2]:
         gap = st.slider(t("Schichten auseinanderziehen [m]"), 0.0, 5.0, 0.0, .5, key=f"{k}.gap")
     with c[3]:

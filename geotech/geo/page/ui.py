@@ -1,4 +1,4 @@
-"""Look and small parts shared by the pages. The colours and the app bar follow GHEtool & Co. (ghe_web/page/look.py)."""
+"""Look and small parts shared by the pages. The colours and the app bar follow GHEtool & Co."""
 from __future__ import annotations
 
 import html
@@ -108,7 +108,7 @@ def table(name: str, base, **kwargs):
         for old in [o for o in store if o.rsplit(".", 1)[0] == k.rsplit(".", 1)[0]]:
             del store[old]
         store[k] = base()
-    return st.data_editor(store[k], key=k, hide_index=True, width="stretch", **kwargs)
+    return st.data_editor(store[k], key=k, hide_index=True, width="stretch", placeholder="", **kwargs)
 
 
 def field(d: dict, name: str, label: str, default: float | None, unit: str = "", low: float | None = 0.0,

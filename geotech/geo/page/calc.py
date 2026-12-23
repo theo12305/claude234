@@ -55,7 +55,8 @@ def _place(d: dict, scope: str) -> ground.Column | None:
         return None
     for n in col.notes:
         st.caption(n)
-    k = f"gw.{where}" + (f".{d.get('px')}.{d.get('py')}" if where == "xy" else "")
+    # the key holds the measured level: a new measurement replaces a level entered for the old one
+    k = f"gw.{where}.{num(col.water)}" + (f".{d.get('px')}.{d.get('py')}" if where == "xy" else "")
     c = st.columns([1, 2], vertical_alignment="bottom")
     with c[1]:
         none = ui.switch(d, f"dry.{k}", t("kein Grundwasser im Einflussbereich"), col.water is None and not unknown, scope=scope)
@@ -64,7 +65,7 @@ def _place(d: dict, scope: str) -> ground.Column | None:
             level = None
             st.text_input(t("Bemessungswasserstand"), "–", disabled=True, key=f"{ui.gen()}.{scope}.nogw")
         else:
-            level = ui.field(d, k, t("Bemessungswasserstand"), None if col.water is None else round(col.water, 2), "m u. GOK",
+            level = ui.field(d, k, t("Bemessungswasserstand"), None if col.water is None else round(col.water, 2), t("m u. GOK"),
                              low=None, scope=scope, help=t(
                 "Vorgeschlagen ist der gemessene Stand. Für die Bemessung gilt in der Regel ein höherer Wasserstand."))
             if level is None:

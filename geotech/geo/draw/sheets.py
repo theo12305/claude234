@@ -72,8 +72,11 @@ def profile(p: Project, h: Hole, scale: int | None = None, sheet: bool = True, s
     if depth * m > bottom - top + .01:  # a longer sheet instead of a cut-off profile
         bottom = top + depth * m
         height = bottom + 45
-    if not sheet:
-        height = top + depth * m + 6
+    probe_w = 45.0 if probe and probe.probe else 0.0
+    big, small = 2.6, 2.2
+    if not sheet:  # the view on the page: no title block, no empty margin, larger texts
+        height, big, small = top + depth * m + 8, 3.3, 2.7
+        w = 184.0 if not h.layers else 178.0 + (probe_w + 6 if probe_w else 0)
     s = Scene(w, height)
     z = h.z
     s.text(x_col + col_w / 2, 12, h.name, 4.4, bold=True, anchor="middle")
@@ -82,13 +85,12 @@ def profile(p: Project, h: Hole, scale: int | None = None, sheet: bool = True, s
     s.text(x_col + col_w / 2, 21, f"{t('Endteufe')} {num(h.depth)} m", 2.2, anchor="middle", colour=GREY)
     y_end = top + depth * m
     if z is not None:
-        s.text(x_axis, top - 4, "m NHN", 2, anchor="end")
+        s.text(x_axis - .6, top - 4, "m NHN", 1.8, anchor="end")
         _axis(s, x_axis, top, y_end, z, n / 1000, True)
-    s.text(x_axis + 10, top - 4, t("m u. GOK"), 2, anchor="end")
+    s.text(x_axis + 10, top - 4, t("m u. GOK"), 1.8, anchor="end")
     _axis(s, x_axis + 10, top, y_end, 0.0, n / 1000, False)
 
     text_x = x_col + col_w + 12
-    probe_w = 45.0 if probe and probe.probe else 0.0
     if probe_w and h.layers:
         text_w = w - text_x - 10 - probe_w - 6
     else:
@@ -103,9 +105,9 @@ def profile(p: Project, h: Hole, scale: int | None = None, sheet: bool = True, s
             signature.column(s, la.soil, x_col, y0, col_w, y1 - y0)
             signature.consistency(s, la.state, x_col + col_w + 2, y0, y1)
             words, facts = _layer_text(la)
-            lines = wrap(words, 2.4, text_w) or ["–"]
-            fact_lines = wrap(facts, 2, text_w)
-            blocks.append((la, y0, y1, lines, fact_lines, len(lines) * 3.2 + len(fact_lines) * 2.8 + 1.6))
+            lines = wrap(words, big, text_w) or ["–"]
+            fact_lines = wrap(facts, small, text_w)
+            blocks.append((la, y0, y1, lines, fact_lines, len(lines) * big * 1.3 + len(fact_lines) * small * 1.35 + 1.6))
         heights = [b[5] for b in blocks]
         wanted = [(b[1] + b[2]) / 2 - b[5] / 2 for b in blocks]
         starts = spread(wanted, heights, top - 2, max(y_end + 4, top - 2 + sum(heights)))
@@ -113,13 +115,13 @@ def profile(p: Project, h: Hole, scale: int | None = None, sheet: bool = True, s
             mid, tm = (y0 + y1) / 2, start + bh / 2
             s.poly([(x_col + col_w + 4, mid), (x_col + col_w + 6, mid), (text_x - 2, tm), (text_x - 1, tm)], closed=False,
                    width=.1, colour=GREY)
-            y = start + 2.6
+            y = start + big
             for line in lines:
-                s.text(text_x, y, line, 2.4)
-                y += 3.2
+                s.text(text_x, y, line, big)
+                y += big * 1.3
             for line in fact_lines:
-                s.text(text_x, y - .2, line, 2, colour=GREY)
-                y += 2.8
+                s.text(text_x, y - .2, line, small, colour=GREY)
+                y += small * 1.35
         # base of every layer: depth and height, left of the column
         ys = [b[2] for b in blocks]
         for (la, *_), y, ly in zip(blocks, ys, spread([v - 1.6 for v in ys], [2.6] * len(ys), top - 2, y_end + 6)):

@@ -28,7 +28,7 @@ def _units() -> None:
     p = ui.project()
 
     def base():
-        rows = [{"nr": i, "id": u.id, "name": u.name, "code": u.code, "group": u.group or None, "state": u.state or None,
+        rows = [{"nr": i, "id": u.id, "name": u.name, "code": u.code, "group": u.group, "state": u.state,
                  **{k: getattr(u, k) for k in VALUES}, "source": u.source, "ok": u.confirmed} for i, u in enumerate(p.units, 1)]
         df = pd.DataFrame(rows, columns=["nr", "id", "name", "code", "group", "state", *VALUES, "source", "ok"])
         return df.astype({"nr": float, **{k: float for k in VALUES}, "ok": bool})
@@ -39,10 +39,10 @@ def _units() -> None:
         "nr": st.column_config.NumberColumn(t("Nr."), format="%g", width=50, help=t(
             "Reihenfolge von oben nach unten. Zum Einschieben zum Beispiel 2,5 eingeben.")),
         "name": st.column_config.TextColumn(t("Schicht"), required=True, width="medium"),
-        "code": st.column_config.TextColumn(t("Kurzzeichen"), width="small"),
-        "group": st.column_config.SelectboxColumn("DIN 18196", options=groups, width="small"),
-        "state": st.column_config.SelectboxColumn(t("Zustand"), options=list(soils.STATES), format_func=t, width="small"),
-        **{k: st.column_config.NumberColumn(label, format=f, width="small", min_value=0.0) for k, (label, f) in VALUES.items()},
+        "code": st.column_config.TextColumn(t("Kurzzeichen"), width=125),
+        "group": st.column_config.SelectboxColumn("DIN 18196", options=["", *groups], width=118),
+        "state": st.column_config.SelectboxColumn(t("Zustand"), options=["", *soils.STATES], format_func=t, width=110),
+        **{k: st.column_config.NumberColumn(label, format=f, width=115, min_value=0.0) for k, (label, f) in VALUES.items()},
         "source": st.column_config.TextColumn(t("Quelle")),
         "ok": st.column_config.CheckboxColumn(t("bestätigt"), width="small", default=False, help=t(
             "Haken setzen, wenn der Wert als charakteristischer Wert für dieses Projekt gilt."))})

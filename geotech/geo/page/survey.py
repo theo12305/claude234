@@ -73,26 +73,26 @@ def _layers(h: Hole) -> None:
         return pd.DataFrame({"bottom": pd.Series([la.bottom for la in h.layers], dtype=float),
                              "text": pd.Series([la.text for la in h.layers], dtype=object),
                              "code": pd.Series([la.code for la in h.layers], dtype=object),
-                             "state": pd.Series([la.state or None for la in h.layers], dtype=object),
-                             "group": pd.Series([la.group or None for la in h.layers], dtype=object),
+                             "state": pd.Series([la.state for la in h.layers], dtype=object),
+                             "group": pd.Series([la.group for la in h.layers], dtype=object),
                              "colour": pd.Series([la.colour for la in h.layers], dtype=object),
-                             "lime": pd.Series([la.lime or None for la in h.layers], dtype=object),
+                             "lime": pd.Series([la.lime for la in h.layers], dtype=object),
                              "unit": pd.Series([la.unit for la in h.layers], dtype=object)})
     groups = list(soils.GROUPS) + [f"[{g}]" for g in soils.GROUPS[:14]]
     groups += sorted({la.group for la in h.layers if la.group} - set(groups))
     out = ui.table(name, base, num_rows="dynamic", column_order=["bottom", "text", "code", "state", "group", "colour", "lime"],
                    column_config={
-        "bottom": st.column_config.NumberColumn(t("bis [m]"), min_value=0.01, format="%.2f", width="small", required=True,
+        "bottom": st.column_config.NumberColumn(t("bis [m]"), min_value=0.01, format="%.2f", width=75, required=True,
                                                 help=t("Unterkante der Schicht unter Gelände. Neue Zeilen werden nach der Tiefe einsortiert.")),
-        "text": st.column_config.TextColumn(t("Beschreibung"), width="large", help=t(
+        "text": st.column_config.TextColumn(t("Beschreibung"), width=230, help=t(
             "Zum Beispiel „Feinsand, schwach schluffig“. Das Kurzzeichen wird daraus gelesen.")),
-        "code": st.column_config.TextColumn(t("Kurzzeichen"), width="small", help=t(
+        "code": st.column_config.TextColumn(t("Kurzzeichen"), width=125, help=t(
             "Leer lassen = aus der Beschreibung. Zum Beispiel fS,u',g* oder A[S,g]. ' = schwach, * = stark.")),
-        "state": st.column_config.SelectboxColumn(t("Konsistenz / Lagerung"), options=list(soils.STATES), format_func=t),
-        "group": st.column_config.SelectboxColumn("DIN 18196", options=groups, width="small", help=t(
+        "state": st.column_config.SelectboxColumn(t("Konsistenz / Lagerung"), options=["", *soils.STATES], format_func=t, width=175),
+        "group": st.column_config.SelectboxColumn("DIN 18196", options=["", *groups], width=118, help=t(
             "Leer lassen = Vorschlag aus dem Kurzzeichen, im Profil mit „?“ gekennzeichnet.")),
         "colour": st.column_config.TextColumn(t("Farbe"), width="small"),
-        "lime": st.column_config.SelectboxColumn(t("Kalk"), options=["o", "+", "++"], width="small", help=t(
+        "lime": st.column_config.SelectboxColumn(t("Kalk"), options=["", "o", "+", "++"], width="small", help=t(
             "o kalkfrei, + kalkhaltig, ++ stark kalkhaltig")),
     })
     rows = []
@@ -106,7 +106,7 @@ def _layers(h: Hole) -> None:
                           _clean(r["colour"]), _clean(r["lime"]), _clean(r["unit"])))
     rows.sort(key=lambda la: la.bottom)
     h.layers = rows
-    with st.popover(t("Schichten aus Text einfügen"), icon=":material/content_paste:"):
+    with st.popover(t("Schichten aus Text einfügen"), icon=":material/content_paste:", key=f"{ui.key(name)}.pop"):
         text = st.text_area(t("Eine Schicht je Zeile, zum Beispiel: 0,00 - 0,40 m Mutterboden, braun"), height=160,
                             key=f"{ui.key(name)}.text")
         found, notes = tables.read_layers(text)
@@ -173,7 +173,7 @@ def _probe(h: Hole) -> None:
         "value": st.column_config.NumberColumn(label, format="%.1f", required=True, min_value=0.0)})
     h.probe = sorted([_num(r["depth"]), _num(r["value"])] for r in out.to_dict("records")
                      if _num(r["depth"]) is not None and _num(r["value"]) is not None)
-    with st.popover(t("Messwerte einfügen"), icon=":material/content_paste:"):
+    with st.popover(t("Messwerte einfügen"), icon=":material/content_paste:", key=f"{ui.key(name)}.pop"):
         text = st.text_area(t("Tiefe und Wert je Zeile, zum Beispiel aus Excel kopiert"), height=160, key=f"{ui.key(name)}.text")
         found, notes = tables.read_probe(text)
         for n in notes:
@@ -224,7 +224,7 @@ def page() -> None:
     if not p.holes:
         return
     h = p.hole(sel)
-    left, right = st.columns([1.15, 1], gap="medium")
+    left, right = st.columns([1, 1], gap="medium")
     with left:
         d = vars(h)
         c = st.columns([1, 1.7, 1])
@@ -268,7 +268,7 @@ def page() -> None:
                 beside = p.hole(pid) if pid else None
         if h.layers or h.probe:
             s = sheets.profile(p, h, scale, soundings=beside)
-            ui.show(s)
+            ui.show(sheets.profile(p, h, scale, sheet=False, soundings=beside))
             ui.downloads(s, ui.filename(h.name), f"{ui.gen()}.{h.id}")
         else:
             st.info(t("Trage links die erste Schicht ein: Unterkante und Beschreibung. Das Profil entsteht dabei."))

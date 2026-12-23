@@ -24,3 +24,5 @@ Read only the files a change needs; this map says where things are.
   `tests/test_app_views.py` opens every result view in Streamlit's test runner.
 - Rules from theo: proper technical terms in labels (explanations go in the "?" help), input drawings always
   visible, don't reduce options (Simple mode may tuck fields under "More options"), only free services.
+- `geotech/` is a second, separate Streamlit app (Baugrund & Co., geotechnical planning): own requirements, tests and
+  README.md. It must not import `ghe_web`, and `ghe_web` must not import it.

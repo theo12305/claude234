@@ -107,10 +107,10 @@ def slope_sheet(m: slope.Model, r: slope.Result | None = None) -> Scene:
     xs, zs = [p[0] for p in m.surface], [p[1] for p in m.surface]
     low = min(z for _, base in m.layers for _, z in base)
     if r:
-        x, z, rad, x1, x2 = r.circle
-        low_show = max(low, min(z - rad - .15 * (max(zs) - min(zs)), min(zs)))
+        xc, zc, rad, x1, x2 = r.circle
+        low_show = max(low, min(zc - rad - .15 * (max(zs) - min(zs)), min(zs)))
     else:
-        low_show = max(low, min(zs) - 1.5 * (max(zs) - min(zs)))
+        low_show = max(low, min(zs) - max(1.5 * (max(zs) - min(zs)), .15 * (xs[-1] - xs[0])))
     k = min(170 / (xs[-1] - xs[0]), 92 / (max(zs) - low_show))
     left = (190 - (xs[-1] - xs[0]) * k) / 2
     height = 26 + (max(zs) - low_show) * k + 8 + 6.4 * math.ceil(len(m.layers) / 2)
@@ -135,7 +135,7 @@ def slope_sheet(m: slope.Model, r: slope.Result | None = None) -> Scene:
         upper = lower
     s.poly([pt(x, z) for x, z in m.surface], closed=False, width=.5)
     if m.water:
-        s.poly([pt(x, min(at(sorted(m.water), x), at(m.surface, x))) for x in grid], closed=False, width=.3, colour=BLUE, dash=(3, 1))
+        s.poly([pt(x, max(low_show, min(at(sorted(m.water), x), at(m.surface, x)))) for x in grid], closed=False, width=.3, colour=BLUE, dash=(3, 1))
     for o in m.loads:
         n = max(2, round((o.x1 - o.x0) * k / 5))
         for i in range(n + 1):
@@ -146,8 +146,8 @@ def slope_sheet(m: slope.Model, r: slope.Result | None = None) -> Scene:
         px, py = pt((o.x0 + o.x1) / 2, at(m.surface, (o.x0 + o.x1) / 2))
         s.text(px, py - 7.2, f"{num(o.p, 1)} kN/m² ({'g' if o.permanent else 'q'})", 2, anchor="middle", colour=RED)
     if r:
-        a0, a1 = (math.asin(max(-1, min(1, (v - x) / rad))) for v in (x1, x2))
-        s.poly([pt(x + rad * math.sin(a0 + (a1 - a0) * i / 60), z - rad * math.cos(a0 + (a1 - a0) * i / 60)) for i in range(61)],
+        a0, a1 = (math.asin(max(-1, min(1, (v - xc) / rad))) for v in (x1, x2))
+        s.poly([pt(xc + rad * math.sin(a0 + (a1 - a0) * i / 60), zc - rad * math.cos(a0 + (a1 - a0) * i / 60)) for i in range(61)],
                closed=False, width=.55, colour=RED)
         s.text(182, 6, f"μ = {num(r.checks[0].mu, 3)}", 3.4, bold=True, anchor="end", colour=RED)
     s.text(8, 6, t("Böschung, maßgebender Gleitkreis") if r else t("Böschung"), 2.8, bold=True)

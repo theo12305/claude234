@@ -58,6 +58,7 @@ def figure(g: Ground, exaggeration: float = 3.0, hidden: set[str] = frozenset(),
                                    hovertemplate="%{z:.2f} m NHN<extra></extra>"))
     span = [max(np.ptp(x), 1.0), max(np.ptp(y), 1.0), max(float(g.z.max() - g.bases.min()), .5) * exaggeration]
     big = max(span[:2])
+    far = max(1.0, (span[2] / big * 1.4 / .75) ** .55)  # a tall model needs more distance
     grid = dict(gridcolor="#475569" if dark else "#cbd5e1", backgroundcolor="rgba(0,0,0,0)", color=ink)
     fig.update_layout(height=640, margin=dict(l=0, r=0, t=10, b=0), paper_bgcolor="rgba(0,0,0,0)",
                       font=dict(color=ink), legend=dict(x=0, y=1, bgcolor="rgba(0,0,0,0)"), uirevision="model",
@@ -65,8 +66,14 @@ def figure(g: Ground, exaggeration: float = 3.0, hidden: set[str] = frozenset(),
                                  zaxis=dict(title="m NHN", **grid), aspectmode="manual",
                                  aspectratio=dict(x=span[0] / big * 1.4, y=span[1] / big * 1.4,
                                                   z=max(.08, span[2] / big * 1.4)),
-                                 camera=dict(eye=dict(x=1.3, y=-1.6, z=.9))))
+                                 camera=dict(eye=dict(x=1.35 * far, y=-1.7 * far, z=.95 * far))))
     return fig
+
+
+def exaggeration(g: Ground) -> float:
+    """A start value that makes the model about half as high as it is wide."""
+    wide, high = max(np.ptp(g.xy, axis=0).max(), 1.0), max(float(g.z.max() - g.bases.min()), .5)
+    return float(min(20.0, max(1.0, round(wide / high))))
 
 
 def _border(triangles) -> list[tuple[int, int]]:

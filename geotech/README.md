@@ -1,0 +1,37 @@
+# Baugrund & Co.: geotechnical planning
+
+Streamlit app of its own, next to GHEtool & Co. It does not import `ghe_web`. From raw survey data it draws borehole
+profiles (based on DIN 4023), cross-sections and a 3D ground model, proposes typical soil parameters, and calculates
+shallow foundations, slopes, retaining walls and bored piles with them. German and English.
+
+    pip install -r geotech/requirements.txt
+    streamlit run geotech/app.py          # from the repository root
+    pytest geotech/tests
+
+**Online:** share.streamlit.io > Create app > this repository, main file `geotech/app.py`. Streamlit Cloud then uses
+`geotech/requirements.txt`. Projects live in the browser session; the JSON project file is the only copy.
+
+## Files
+
+| Where | What |
+|---|---|
+| `app.py` | start file: import path, page settings, `shell.main()` |
+| `geo/` | the package, see [geo/README.md](geo/README.md) |
+| `fonts/` | DejaVu Sans for the PDF files (free licence) |
+| `tests/` | see [tests/README.md](tests/README.md) |
+
+## Sources and limits
+
+| Topic | Basis | Open point |
+|---|---|---|
+| Profiles | short forms and colour names of DIN 4023 after Möller (Wiley sample chapter) | no access to the text of DIN 4023:2023-02: patterns and RGB colours are the app's own, compare before official use |
+| Soil parameters | EAU 2004, E 9, table E 9-1 | newer editions of the EAU exist |
+| Partial factors | DIN 1054:2010-12, tables A 2.1 to A 2.3 | later amendments not compared |
+| Bearing capacity | DIN 4017:2006-03, averaging in the failure body | the edition of 2026-02 is not compared |
+| Settlement | DIN 4019, Steinbrenner, limit depth at 20 % | no time settlement |
+| Slope | Bishop, DIN 4084, GEO-3 | circles only |
+| Earth pressure | Coulomb/Müller-Breslau, DIN 4085 | active only |
+| Bored pile | empirical values of the EA-Pfähle | single pile, axial compression |
+
+Not included: excavation support and anchors, hydraulic heave, earthquake, pile groups, concrete design.
+The page "Prüfung" compares the calculations with published solutions every time it is opened.

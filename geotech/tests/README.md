@@ -1,0 +1,11 @@
+# Tests
+
+`pytest geotech/tests` (about 1 minute). Without the packages of `geotech/requirements.txt` they are left out.
+
+| File | What |
+|---|---|
+| `test_geo_calc.py` | published examples, trial wedges, numerical integration, hand calculations |
+| `test_geo_ground.py` | 60 random sites: no crossing layers, exact at boreholes, section = column = model |
+| `test_geo_data.py` | soil descriptions, import, laboratory, project file, drawings, architecture |
+| `test_geo_i18n.py` | missing or unused English texts |
+| `test_geo_pages.py` | opens every page in both languages, clears every field |
