@@ -28,14 +28,18 @@ def _translate_series(data: pd.DataFrame) -> pd.DataFrame:
 
 
 def _limit_rules(limits: dict, field: str = "Temperature", labels: bool = True,
-                 style: ChartStyle = DEFAULT_STYLE) -> alt.Chart | None:
+                 style: ChartStyle = DEFAULT_STYLE, inlet: bool = False) -> alt.Chart | None:
     """Dashed lines at the temperature limits, labelled on the left, with the area outside them shaded. Parts can be
-    switched off in ``style``; None when nothing is left."""
+    switched off in ``style``; None when nothing is left. ``inlet``: the chart shows the fluid entering and leaving
+    the borefield, so the lower line is the minimum heat pump outlet temperature (when there is one)."""
     if not (style.limits or style.shading):
         return None
-    bounds = pd.DataFrame({field: [limits["T_min"], limits["T_max"]],
-                           "Label": [t("min. limit {x:g} °C", x=limits["T_min"]),
-                                     t("max. limit {x:g} °C", x=limits["T_max"])]})
+    if inlet and limits.get("T_min_inlet") is not None:
+        low = (limits["T_min_inlet"], t("min. heat pump outlet {x:g} °C", x=limits["T_min_inlet"]))
+    else:
+        low = (limits["T_min"], t("min. average fluid {x:g} °C", x=limits["T_min"]))
+    bounds = pd.DataFrame({field: [low[0], limits["T_max"]],
+                           "Label": [low[1], t("max. average fluid {x:g} °C", x=limits["T_max"])]})
     base = alt.Chart(bounds)
     # light shading outside the limits: red above the maximum, blue below the minimum
     above = alt.Chart(bounds.iloc[[1]]).mark_rect(color="#ef4444", opacity=0.08).encode(
@@ -149,7 +153,8 @@ def last_year_chart(temps: pd.DataFrame, limits: dict, compact: bool = False,
     columns = style.series()
     domain = temperature_domain(temps, limits, columns)
     last = temps.tail(12).copy()
-    if not compact and "Into borefield (peak extraction)" in last:
+    supply_return = not compact and "Into borefield (peak extraction)" in last
+    if supply_return:
         kinds = [k for k, flag in (("extraction", style.peak_heat), ("injection", style.peak_cool)) if flag] or \
             ["extraction", "injection"]
         last = last[[c for c in last.columns if c.startswith(("Into", "Out of")) and any(k in c for k in kinds)]]
@@ -160,7 +165,8 @@ def last_year_chart(temps: pd.DataFrame, limits: dict, compact: bool = False,
     data = _translate_series(last.reset_index().melt("Month", var_name="Series", value_name="Temperature"))
     lines = alt.Chart(data).mark_line(point=True).encode(
         x=alt.X("Month:N", sort=month_order(), title=None, axis=alt.Axis(labelAngle=-90 if compact else 0)),
-        y=alt.Y("Temperature:Q", title=t("Mean fluid temperature [°C]") if not compact else None,
+        y=alt.Y("Temperature:Q", title=None if compact else t("Fluid temperature [°C]") if supply_return else
+                t("Mean fluid temperature [°C]"),
                 scale=alt.Scale(domain=domain, nice=False) if compact else alt.Undefined),
         color=_series_color(list(last.columns)) if not compact else
         alt.Color("Series:N", scale=alt.Scale(domain=[t(s) for s in last.columns],
@@ -168,7 +174,7 @@ def last_year_chart(temps: pd.DataFrame, limits: dict, compact: bool = False,
     )
     hover = _crosshair(last.reset_index(), "Month", "N", list(last.columns), x_title=t("Month"), sort=month_order()) \
         if style.pointer else None
-    chart = _layers(lines, _limit_rules(limits, labels=not compact, style=style), hover)
+    chart = _layers(lines, _limit_rules(limits, labels=not compact, style=style, inlet=supply_return), hover)
     return chart.properties(height=440 if compact else 380,
                             title=t("Year {n} (zoom)", n=year) if compact else t("Last year of the simulation"))
 

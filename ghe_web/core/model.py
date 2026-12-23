@@ -328,6 +328,77 @@ def size(inputs: dict[str, SectionInput]) -> SizingResult:
     return result
 
 
+LIMIT_TOLERANCE = 0.05  # K: GHEtool's sizing stops within a few hundredths of a kelvin of a limit
+
+
+def inlet_limit(borefield: Borefield, inputs: dict[str, SectionInput]) -> float | None:
+    """The minimum temperature of the fluid leaving the heat pump (= entering the borefield), or None when it does
+    not apply: no such input, or a measured Rb (GHEtool then knows no pipe and flow, so no inlet temperature)."""
+    value = inputs["limits"].values.get("T_min_inlet")
+    if value is None or borefield.borehole.use_constant_Rb:
+        return None
+    return float(value)
+
+
+def _coldest_inlet(borefield: Borefield) -> float | None:
+    """Lowest borefield inlet temperature of the last calculation (monthly peaks or hourly)."""
+    values = _optional(borefield.results, "peak_extraction_inlet")
+    return float(np.min(values)) if len(values) else None
+
+
+def within_limits(borefield: Borefield, inputs: dict[str, SectionInput]) -> bool:
+    """After calculate_temperatures(): True when the average fluid temperature stays within the minimum and maximum
+    and the fluid entering the borefield (heat pump outlet) stays at or above its minimum."""
+    r, tol = borefield.results, LIMIT_TOLERANCE
+    limits = inputs["limits"].values
+    if getattr(r, "hourly", False) or not len(_optional(r, "peak_extraction")):
+        low, high = float(np.min(r.Tf)), float(np.max(r.Tf))
+    else:
+        low, high = float(np.min(r.peak_extraction)), float(np.max(r.peak_injection))
+    if low < limits["T_min"] - tol or high > limits["T_max"] + tol:
+        return False
+    t_inlet = inlet_limit(borefield, inputs)
+    coldest = _coldest_inlet(borefield) if t_inlet is not None else None
+    return coldest is None or coldest >= t_inlet - tol
+
+
+def _size_for_inlet(borefield: Borefield, inputs: dict[str, SectionInput], length: float, hourly: bool) -> float:
+    """The length that also keeps the heat pump outlet temperature (the fluid entering the borefield) at or above its
+    minimum. GHEtool sizes on one temperature only, and its sizing on the inlet uses an estimate of the difference
+    between inlet and average fluid that can be off by several tenths of a kelvin. So when the length sized on the
+    average fluid lets the inlet get too cold, the length is searched here directly on the calculated inlet
+    temperature (secant steps; a longer field only lowers the maximum temperatures, so the maximum stays kept)."""
+    t_inlet = inlet_limit(borefield, inputs)
+    if t_inlet is None:
+        return length
+
+    def margin(h: float) -> float:
+        borefield.calculate_temperatures(h, hourly=hourly)
+        coldest = _coldest_inlet(borefield)
+        return np.inf if coldest is None else coldest - t_inlet
+
+    h0, f0 = length, margin(length)
+    if f0 >= -LIMIT_TOLERANCE:
+        return length
+    h1 = length * 1.2
+    f1 = margin(h1)
+    while f1 < 0 and h1 < 20 * length:  # bracket: lengthen until the inlet is warm enough
+        h0, f0, h1 = h1, f1, h1 * 1.5
+        f1 = margin(h1)
+    for _ in range(30):  # secant inside the bracket, falling back to halving
+        h = h1 - f1 * (h1 - h0) / (f1 - f0) if f1 != f0 else (h0 + h1) / 2
+        if not min(h0, h1) < h < max(h0, h1):
+            h = (h0 + h1) / 2
+        f = margin(h)
+        if -LIMIT_TOLERANCE / 2 <= f <= LIMIT_TOLERANCE / 2 or abs(h1 - h0) < 0.01:
+            return float(h) if f >= -LIMIT_TOLERANCE else float(max(h0, h1))
+        if f < 0:
+            h0, f0 = h, f
+        else:
+            h1, f1 = h, f
+    return float(h1)
+
+
 def _size(borefield: Borefield, inputs: dict[str, SectionInput]) -> SizingResult:
     load_values = inputs["load"].values
     is_hourly = getattr(borefield.load, "_hourly", False)
@@ -339,6 +410,7 @@ def _size(borefield: Borefield, inputs: dict[str, SectionInput]) -> SizingResult
         length = borefield.H  # the average when the boreholes have their own lengths
     else:
         length = borefield.size(L4_sizing=True) if hourly_sizing else borefield.size()
+        length = _size_for_inlet(borefield, inputs, length, hourly_sizing)
     n = borefield.number_of_boreholes
 
     hourly_temps = heat_pump = reynolds = None
