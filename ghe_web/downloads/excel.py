@@ -11,7 +11,7 @@ from ghe_web import i18n
 from ghe_web.core import analysis, model
 from ghe_web.downloads import pdf_report
 from ghe_web.downloads.pdf_report import METHOD
-from ghe_web.i18n import fmt, t
+from ghe_web.i18n import t
 from ghe_web.inputs import SectionInput
 from ghe_web.inputs import registry as input_registry
 
@@ -178,12 +178,14 @@ def _workbook(sheets: dict[str, tuple[pd.DataFrame, bool]]) -> bytes:
 
 def zip_bundle(result: model.SizingResult, inputs: dict[str, SectionInput], name: str = "",
                extra: dict[str, pd.DataFrame] | None = None, report_options: pdf_report.ReportOptions | None = None,
-               report_extras: dict | None = None) -> bytes:
-    """Workbook, PDF report and the project file, so a design can be archived or shared in one file."""
+               report_extras: dict | None = None, project_text: str | None = None) -> bytes:
+    """Workbook, PDF report and the project file, so a design can be archived or shared in one file.
+    ``project_text``: the project file as "Save project" writes it (with language, mode and view settings);
+    without it the file holds the inputs only."""
     stem = name.strip() or "ghetool-project"
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr(f"{stem}.xlsx", excel_workbook(result, inputs, name, extra))
         z.writestr(f"{stem}.pdf", pdf_report.make_pdf(result, inputs, name, report_options, report_extras))
-        z.writestr(f"{stem}.json", model.to_json(inputs, name))
+        z.writestr(f"{stem}.json", project_text or model.to_json(inputs, name))
     return buf.getvalue()

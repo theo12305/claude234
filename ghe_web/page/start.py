@@ -19,8 +19,10 @@ def choose_heat_source(page: Page, choice: str, hit: dict | None = None) -> None
     address found on the start page, the site plan opens and loads the parcel there."""
     _, inputs_now = st.session_state.project
     inputs_now = {**inputs_now, "system": SectionInput(choice, {})}
-    if st.session_state.get("ui_mode", "simple") != "expert" and inputs_now["load"].variant == "monthly":
-        # Simple asks about the building (heat per year, peak, cooling), not the monthly ground load
+    monthly = input_registry.get("load").variant("monthly")
+    if inputs_now["load"].variant == "monthly" and inputs_now["load"].values == monthly.defaults():
+        # a new project starts from the building (heat per year, peak, cooling) in Simple and Expert alike, so both
+        # modes give the same first result; Expert can switch to the monthly ground load in the Load step
         building = input_registry.get("load").variant("annual_building")
         inputs_now["load"] = SectionInput(building.key, building.defaults())
     st.session_state.project = (st.session_state.get(f"{page.gen}.name", page.project_name), inputs_now)
