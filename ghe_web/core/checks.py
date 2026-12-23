@@ -101,6 +101,11 @@ def input_checks(inputs: dict[str, SectionInput]) -> list[Check]:
     return out
 
 
+# The checks that need a result, by title (shown greyed out in the design check before a calculation)
+AFTER_CALCULATION = ("Temperature limits", "Flow in the borehole", "Antifreeze", "Borehole length", "Ground balance",
+                     "Specific heat extraction")
+
+
 def result_checks(result: model.SizingResult, inputs: dict[str, SectionInput],
                   key: analysis.KeyResults) -> list[Check]:
     v = key.values

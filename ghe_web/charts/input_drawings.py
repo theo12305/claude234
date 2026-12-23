@@ -16,8 +16,8 @@ import matplotlib.pyplot as plt  # noqa: E402
 import pandas as pd  # noqa: E402
 from matplotlib.patches import Circle  # noqa: E402
 
-from ghe_web.charts.palette import (EXTRACTION, GROUND, GROUT, INJECTION, INK_LIGHT, PIPE_DOWN, PIPE_UP,  # noqa: E402
-                                    load_colors, month_order)
+from ghe_web.charts.palette import (EXTRACTION, GROUND, GROUT, INJECTION, INK, INK_LIGHT, INK_MUTED,  # noqa: E402
+                                    PIPE_DOWN, PIPE_UP, load_colors, month_order)
 from ghe_web.i18n import fmt, t  # noqa: E402
 from ghe_web.inputs import SectionInput  # noqa: E402
 
@@ -36,13 +36,28 @@ def custom_layout(values: dict) -> plt.Figure:
     pair = closest_pair(values["points"])
     title = t("{n} boreholes, closest {d:.1f} m apart", n=len(xs), d=pair[0]) if pair else \
         t("{n} boreholes", n=len(xs))
-    return borefield_layout(xs, ys, title, numbered=len(xs) <= 150)
+    given = values.get("lengths") or ()
+    lengths = None
+    if len(given) == len(xs) and any(h == h for h in given):  # individual lengths (empty cells: the common length)
+        lengths = [float(h) if h == h else float(values["H"]) for h in given]
+        title += t(", {lo:.0f} to {hi:.0f} m long", lo=min(lengths), hi=max(lengths))
+    return borefield_layout(xs, ys, title, numbered=len(xs) <= 150, lengths=lengths)
 
 
-def borefield_layout(xs: list, ys: list, title: str, numbered: bool = False) -> plt.Figure:
-    """Top view of the borefield."""
+def borefield_layout(xs: list, ys: list, title: str, numbered: bool = False,
+                     lengths: list[float] | None = None) -> plt.Figure:
+    """Top view of the borefield. With ``lengths`` the boreholes are coloured by their length (light: short, dark:
+    long), with a scale beside the plot."""
     fig, ax = plt.subplots(figsize=(5, 5))
-    ax.scatter(xs, ys, s=40, color=PIPE_UP, zorder=3)
+    if lengths is not None and max(lengths) > min(lengths):
+        from matplotlib.colors import LinearSegmentedColormap
+        shades = LinearSegmentedColormap.from_list("lengths", ["#a5d8e6", PIPE_UP, "#13294b"])
+        dots = ax.scatter(xs, ys, s=40, c=lengths, cmap=shades, zorder=3)
+        bar = fig.colorbar(dots, ax=ax, orientation="horizontal", shrink=0.6, pad=0.13, aspect=30)
+        bar.set_label(t("Borehole length [m]"))
+        bar.outline.set_visible(False)
+    else:
+        ax.scatter(xs, ys, s=40, color=PIPE_UP, zorder=3)
     if numbered:
         for n, (x, y) in enumerate(zip(xs, ys), start=1):
             ax.annotate(str(n), (x, y), textcoords="offset points", xytext=(4, 4), fontsize=6, color=INK_LIGHT)
@@ -52,6 +67,76 @@ def borefield_layout(xs: list, ys: list, title: str, numbered: bool = False) -> 
     ax.set_title(title)
     ax.grid(True)
     ax.margins(0.08)
+    fig.tight_layout()
+    return fig
+
+
+def _borehole_count(inputs: dict[str, SectionInput]) -> int:
+    v = inputs["borefield"].values
+    return int(v["N_1"] * v["N_2"]) if inputs["borefield"].variant == "rectangular" else len(v.get("points") or ())
+
+
+def flow_scheme(inputs: dict[str, SectionInput]) -> plt.Figure:
+    """How the flow is shared: the heat pump, supply and return headers and the circuits of boreholes (one after the
+    other when in series), with the flow per circuit or the design temperature difference."""
+    from matplotlib.patches import FancyBboxPatch
+    flow = inputs["flow"]
+    v = flow.values
+    n = max(_borehole_count(inputs), 1)
+    series = max(int(v.get("series_factor", 1)), 1)
+    circuits = max(n // series, 1)
+    if flow.variant == "constant_per_borehole":
+        rate = t("{x:.2f} kg/s per circuit", x=v["mfr"])
+        total = t("{x:.1f} kg/s in total", x=v["mfr"] * circuits)
+    elif flow.variant == "constant_field":
+        rate = t("{x:.2f} kg/s per circuit", x=v["mfr_field"] / circuits)
+        total = t("{x:.1f} kg/s in total", x=v["mfr_field"])
+    else:
+        rate = t("ΔT {e:g} K (extraction), {i:g} K (injection)", e=v["delta_t_extraction"], i=v["delta_t_injection"])
+        total = t("flow follows the load, at least {p:g} %", p=v["min_flow_percentage"])
+    shown_circuits, shown_series = min(circuits, 3), min(series, 3)
+    fig, ax = plt.subplots(figsize=(5, 3.3))
+    ax.add_patch(FancyBboxPatch((-1.9, -0.05), 1.3, 1.1, boxstyle="round,pad=0.02,rounding_size=0.12",
+                                facecolor="#f1f5f9", edgecolor=INK_LIGHT, lw=0.8))
+    ax.text(-1.25, 0.5, t("Heat\npump"), ha="center", va="center", fontsize=8, color=INK)
+    leg, gap, depth = 0.28, 0.55, 2.4
+    x, ends = 0.0, []
+    for c in range(shown_circuits):
+        start = x
+        for b in range(shown_series):
+            top_down = 0.25 if b == 0 else -0.05  # the first borehole of a circuit hangs on the supply header
+            top_up = 0.75 if b == shown_series - 1 else -0.05  # the last one on the return header
+            ax.plot([x, x, x + leg, x + leg], [top_down, -depth, -depth, top_up], color=GROUT, lw=7,
+                    solid_capstyle="round", zorder=1)
+            ax.plot([x, x], [top_down, -depth], color=PIPE_DOWN, lw=1.8, zorder=2)
+            ax.plot([x, x + leg], [-depth, -depth], color=INK_LIGHT, lw=1.8, zorder=2)
+            ax.plot([x + leg, x + leg], [-depth, top_up], color=PIPE_UP, lw=1.8, zorder=2)
+            if b < shown_series - 1:  # in series: up leg into the next borehole's down leg, below the headers
+                ax.plot([x + leg, x + leg, x + gap, x + gap], [-0.05, 0.08, 0.08, -0.05], color=INK_LIGHT, lw=1.8,
+                        zorder=2)
+                x += gap
+        ends.append((start, x + leg))
+        if series > shown_series:
+            ax.text(x + leg + 0.08, -depth / 2, "…", fontsize=11, color=INK_LIGHT)
+        x += leg + gap * 1.8
+    right = x - gap * 1.8 + 0.3
+    if circuits > shown_circuits:
+        ax.text(right + 0.05, -depth / 2, "…", fontsize=11, color=INK_LIGHT)
+        right += 0.35
+    ax.plot([-0.6, right], [0.25, 0.25], color=PIPE_DOWN, lw=2.6, zorder=3)  # supply header
+    ax.plot([-0.6, right], [0.75, 0.75], color=PIPE_UP, lw=2.6, zorder=3)  # return header
+    for start, end in ends:
+        ax.plot([start], [0.25], "o", color=PIPE_DOWN, ms=4, zorder=4)
+        ax.plot([end], [0.75], "o", color=PIPE_UP, ms=4, zorder=4)
+    ax.text(-0.55, 0.05, t("supply"), fontsize=7.5, color=PIPE_DOWN, va="top")
+    ax.text(-0.55, 0.95, t("return"), fontsize=7.5, color=PIPE_UP, va="bottom")
+    ax.text(-1.9, -depth - 0.35, rate + "\n" + total, fontsize=8, color=INK_MUTED, va="top")
+    ax.set_xlim(-2.0, max(right + 0.4, 2.5))
+    ax.set_ylim(-depth - 1.05, 1.25)
+    ax.set_aspect("equal")
+    ax.axis("off")
+    ax.set_title(t("{c} circuits × {s} boreholes in series", c=circuits, s=series) if series > 1 else
+                 t("{c} boreholes in parallel", c=circuits))
     fig.tight_layout()
     return fig
 
@@ -224,6 +309,12 @@ def layer_share_chart(parts: list[dict]) -> alt.Chart:
     ).properties(height=max(120, 34 * len(df)))
 
 
+def _two_lines(text: str) -> list[str] | str:
+    """An axis title "Name [unit] (note)" as two lines, the note in brackets on the second."""
+    name, _, note = text.partition(" (")
+    return [name, "(" + note] if note else text
+
+
 def load_profile(values: dict) -> alt.Chart:
     """Monthly extracted and injected energy as bars."""
     ext, inj = t("Extraction (heating, cools the ground)"), t("Injection (cooling, warms the ground)")
@@ -235,9 +326,11 @@ def load_profile(values: dict) -> alt.Chart:
     })
     return alt.Chart(data).mark_bar().encode(
         x=alt.X("Month:N", sort=month_order(), title=None, axis=alt.Axis(labelAngle=0)),
-        y=alt.Y("Energy:Q", title=t("Energy [kWh] (extraction below zero)")),
+        y=alt.Y("Energy:Q", title=_two_lines(t("Energy [kWh] (extraction below zero)"))),
+        # the explanation in brackets on a second line, so the legend fits on a phone too
         color=alt.Color("Type:N", scale=alt.Scale(domain=[ext, inj], range=[EXTRACTION, INJECTION]),
-                        legend=alt.Legend(orient="top", title=None)),
+                        legend=alt.Legend(orient="top", title=None, columns=2, labelLimit=0,
+                                          labelExpr="split(replace(datum.label, ' (', '|('), '|')")),
         tooltip=[alt.Tooltip("Month:N", title=t("Month")), alt.Tooltip("Type:N", title=t("Load")),
                  alt.Tooltip("Energy:Q", format=",.0f", title="kWh")],
     ).properties(height=300, title=t("Monthly ground load"))
@@ -356,6 +449,9 @@ DRAWINGS: dict[tuple[str, str], tuple[str, Callable[[dict[str, SectionInput]], o
                            lambda i: _u_tube_cross_section(i["pipe"].values, i["borefield"].values["r_b_mm"], 4)),
     ("pipe", "coaxial"): ("Borehole cross-section",
                           lambda i: _coaxial_cross_section(i["pipe"].values, i["borefield"].values["r_b_mm"])),
+    ("flow", "constant_per_borehole"): ("Hydraulic scheme", flow_scheme),
+    ("flow", "constant_field"): ("Hydraulic scheme", flow_scheme),
+    ("flow", "delta_t"): ("Hydraulic scheme", flow_scheme),
     ("load", "monthly"): ("Ground load", lambda i: load_profile(i["load"].values)),
     ("load", "annual_building"): ("Monthly demand", lambda i: annual_demand_chart(i["load"].values)),
     ("load", "hourly_building"): ("Hourly demand", lambda i: hourly_demand(i["load"].values)),

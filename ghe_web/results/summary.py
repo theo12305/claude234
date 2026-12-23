@@ -50,7 +50,10 @@ def answer_section(ctx: Ctx) -> None:
     if n[checks.WARNING]:
         chip_items.append(("warn", t("{n} warning(s)", n=n[checks.WARNING])))
     chip_items.append(("ok", t("{n} fine", n=n[checks.FINE])))
-    look.answer_card(ok, lead, big, sub, chip_items)
+    look.answer_card(ok, lead, big, sub, chip_items, note=ctx.field_note)
+    if ctx.field_action is not None:
+        with st.container(key="answer_field_action"):
+            ctx.field_action()
 
     def margin_note(margin: float, limit: float) -> str:
         if abs(margin) < 0.05:  # sizing stops within a few hundredths of a kelvin of the limit

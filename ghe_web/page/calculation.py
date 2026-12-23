@@ -14,7 +14,10 @@ from ghe_web.results.cache import cached_resolved, cached_size, store_result, up
 
 def action(page: Page) -> str:
     """The label of the calculate button."""
-    return t("Check temperatures") if page.inputs["calculation"].variant == "check" else t("Size borefield")
+    calc = page.inputs["calculation"]
+    if calc.variant == "size_count":
+        return t("Size number of boreholes (max. {h:g} m)", h=calc.values["H_max"])
+    return t("Check temperatures") if calc.variant == "check" else t("Size borehole length")
 
 
 def calculate(page: Page) -> None:

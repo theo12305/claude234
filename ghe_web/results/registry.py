@@ -37,6 +37,8 @@ class Ctx:
     found_checks: list = field(default_factory=list)
     show_design_check: Callable[[list], None] = lambda found: None
     project_json: Callable[[], str] = lambda: ""
+    field_note: str = ""  # after sizing the number of boreholes: the field that was found (shown in the answer card)
+    field_action: Callable[[], None] | None = None  # draws the button that takes the found field into the inputs
 
     @property
     def limits(self) -> dict:

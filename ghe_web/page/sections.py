@@ -85,8 +85,10 @@ def section_inputs(page: Page, section, border: bool = True) -> tuple[SectionInp
         # wide inputs (tables, hourly files) get their drawing below instead of beside them
         has_drawing = (section.key, variant.key) in input_drawings.DRAWINGS
         side = has_drawing and not monthly and not hourly_props
-        form_col, drawing_col = st.columns([3, 2], gap="large") if side else (st.container(), None)
         prefix = f"{page.gen}.{section.key}.{variant.key}"
+        # without a drawing a plain container (no padding of its own, so the fields line up with the other cards)
+        form_col, drawing_col = st.columns([3, 2], gap="large") if side else \
+            (st.container(key=f"form_{section.key}"), None)
         with form_col:
             lead = preset_pickers(variant, prefix, values)  # drop-downs share the grid with the fields
             for prop in hourly_props:

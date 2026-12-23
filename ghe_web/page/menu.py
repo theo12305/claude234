@@ -55,7 +55,7 @@ def draw(page: Page) -> None:
                     "Borehole & fluid**: borehole heat exchanger, heat transfer fluid and flow rate.\n4. **"
                     "Loads**: the heat extracted from and injected into the ground, or the building demand with the "
                     "heat pump efficiency.\n5. **Limits & calculation**: the allowed fluid temperatures, and "
-                    "whether to size the length or check a given one.\n6. Press **Size borefield** in the bar at the "
+                    "whether to size the length or check a given one.\n6. Press **Size borehole length** (or the button of the method you chose) in the bar at the "
                     "bottom. The **:material/bar_chart: Results** tab shows key figures, charts, further analysis "
                     "and the PDF report and Excel export.\n\nSave the project in the menu ☰ to continue later. "
                     "Calculations use the open-source [GHEtool](https://github.com/wouterpeere/GHEtool)."))

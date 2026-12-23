@@ -64,7 +64,7 @@ DE: dict[str, str] = {
     "pump efficiency.\n"
     "5. **Limits & calculation**: the allowed fluid temperatures, and whether to size the length or check a given "
     "one.\n"
-    "6. Press **Size borefield** in the bar at the bottom. The **:material/bar_chart: Results** tab shows key figures, charts, further analysis "
+    "6. Press **Size borehole length** (or the button of the method you chose) in the bar at the bottom. The **:material/bar_chart: Results** tab shows key figures, charts, further analysis "
     "and the PDF report and Excel export.\n\n"
     "Save the project in the menu ☰ to continue later. Calculations use the open-source "
     "[GHEtool](https://github.com/wouterpeere/GHEtool).":
@@ -76,7 +76,7 @@ DE: dict[str, str] = {
         "Effizienz der Wärmepumpe.\n"
         "5. **Grenzwerte & Berechnung**: die zulässigen Fluidtemperaturen und ob die Länge ausgelegt oder eine "
         "vorgegebene Länge geprüft wird.\n"
-        "6. In der Leiste unten auf **Sondenfeld auslegen** klicken. Der Reiter **:material/bar_chart: Ergebnisse** zeigt Kennwerte, "
+        "6. In der Leiste unten auf **Sondenlänge auslegen** (oder die Schaltfläche des gewählten Verfahrens) klicken. Der Reiter **:material/bar_chart: Ergebnisse** zeigt Kennwerte, "
         "Diagramme, weitere Analysen sowie PDF-Bericht und Excel-Export.\n\n"
         "Speichern Sie das Projekt im Menü ☰, um später weiterzuarbeiten. Die Berechnungen nutzen das "
         "Open-Source-Programm [GHEtool](https://github.com/wouterpeere/GHEtool).",
@@ -84,7 +84,8 @@ DE: dict[str, str] = {
     "Monthly values. Click a cell to edit; you can paste a column from Excel.":
         "Monatswerte. Zum Bearbeiten in eine Zelle klicken; Sie können eine Spalte aus Excel einfügen.",
     "Calculation": "Berechnung",
-    "Size borefield": "Sondenfeld auslegen",
+    "Size borehole length": "Sondenlänge auslegen",
+    "Size number of boreholes (max. {h:g} m)": "Sondenanzahl auslegen (max. {h:g} m)",
     "Check temperatures": "Temperaturen prüfen",
     "Calculating...": "Berechnung läuft …",
     "Calculating... hourly sizing can take up to a minute.":
@@ -556,6 +557,29 @@ DE: dict[str, str] = {
         "'Tst'), groundwater. Zeilen ohne Koordinaten gelten als Bohrung auf dem Grundstück selbst.",
     "Company": "Firma",
     "Compare variants": "Varianten vergleichen",
+    "Sensitivity check": "Sensitivitätsanalyse",
+    "Vary one input": "Eine Eingabe variieren",
+    "Optimise the layout": "Anordnung optimieren",
+    "What the borehole length depends on, as a tornado chart": "Wovon die Sondenlänge abhängt, als Tornado-Diagramm",
+    "Required length over a range of one input": "Erforderliche Länge über einen Bereich einer Eingabe",
+    "Results kept side by side, also in the Excel export": "Gemerkte Ergebnisse nebeneinander, auch im Excel-Export",
+    "Fields that fit a plot with the least drilling": "Sondenfelder, die auf ein Grundstück passen, mit den wenigsten Bohrmetern",
+    "about 1 to 2 minutes": "etwa 1 bis 2 Minuten",
+    "a few seconds per step": "wenige Sekunden je Schritt",
+    "instant": "sofort",
+    "about 5 s per trial": "etwa 5 s je Versuch",
+    "Open": "Öffnen",
+    "After the calculation": "Nach der Berechnung",
+    "Hydraulic scheme": "Hydraulikschema",
+    "Heat\npump": "Wärme-\npumpe",
+    "supply": "Vorlauf",
+    "return": "Rücklauf",
+    "{x:.2f} kg/s per circuit": "{x:.2f} kg/s je Kreis",
+    "{x:.1f} kg/s in total": "{x:.1f} kg/s insgesamt",
+    "ΔT {e:g} K (extraction), {i:g} K (injection)": "ΔT {e:g} K (Entzug), {i:g} K (Eintrag)",
+    "flow follows the load, at least {p:g} %": "Durchfluss folgt der Last, mindestens {p:g} %",
+    "{c} circuits × {s} boreholes in series": "{c} Kreise × {s} Sonden in Reihe",
+    "{c} boreholes in parallel": "{c} Sonden parallel",
     "Compare: the same design with one average value": "Vergleich: dieselbe Auslegung mit einem Mittelwert",
     "Conclusion": "Fazit",
     "Confidence": "Belastbarkeit",
@@ -891,7 +915,6 @@ DE: dict[str, str] = {
     "OpenStreetMap": "OpenStreetMap",
     "OpenStreetMap buildings could not be loaded: {error}": "Gebäude aus OpenStreetMap konnten nicht geladen werden: {error}",
     "Optimise for": "Optimieren auf",
-    "Optimise the layout for a plot": "Anordnung für ein Grundstück optimieren",
     "Optimise the load": "Last optimieren",
     "Optimising the load split...": "Lastaufteilung wird optimiert …",
     "Optional. Find your parcel, check the buildings on the aerial image, set the distances, and get the largest number of boreholes that fit, as a shapefile for the irregular borefield.":
@@ -977,7 +1000,6 @@ DE: dict[str, str] = {
         "Jahresarbeitszahl pro Jahr (sinkt, wenn der Untergrund abkühlt)",
     "Section": "Bereich",
     "Sensitivity": "Sensitivität",
-    "Sensitivity check: what the borehole length depends on": "Sensitivitätsanalyse: wovon die Sondenlänge abhängt",
     "Series": "Reihe",
     "Sets Borefield to an irregular field with these positions.":
         "Setzt das Sondenfeld auf ein unregelmäßiges Feld mit diesen Standorten.",
@@ -1268,6 +1290,7 @@ DE: dict[str, str] = {
     "{n} boreholes": "{n} Sonden",
     "{n} boreholes of {length:.1f} m": "{n} Sonden à {length:.1f} m",
     "{n} boreholes, closest {d:.1f} m apart": "{n} Sonden, geringster Abstand {d:.1f} m",
+    ", {lo:.0f} to {hi:.0f} m long": ", {lo:.0f} bis {hi:.0f} m lang",
     "{n} boreholes, {b1:g} m × {b2:g} m spacing": "{n} Sonden, Abstand {b1:g} m × {b2:g} m",
     "{n} empty cells were read as 0 kW.": "{n} leere Zellen wurden als 0 kW gelesen.",
     "{n} layers, not used": "{n} Schichten, nicht verwendet",
@@ -2366,6 +2389,7 @@ DE: dict[str, str] = {
     'The given length keeps the fluid within the limits.': 'Die vorgegebene Länge hält das Fluid innerhalb der Grenzwerte.',
     '{total:,.0f} m drilled · fluid between {lo:.1f} and {hi:.1f} °C over {years} years': '{total:,.0f} m gebohrt · Fluid zwischen {lo:.1f} und {hi:.1f} °C über {years} Jahre',
     "Answer: number and length of the boreholes": "Ergebnis: Anzahl und Länge der Sonden",
+    "Next": "Weiter",
     "Back": "Zurück",
     "Buildings and areas to keep free": "Gebäude und freizuhaltende Flächen",
     "Calculate to get the results sheet:": "Nach der Berechnung zeigt das Ergebnisblatt:",

@@ -56,7 +56,6 @@ DE: dict[str, str] = {
     'The breakdown needs monthly results.': 'Die Aufteilung braucht monatliche Ergebnisse.',
     'To [{unit}]': 'Bis [{unit}]',
     'Total length': 'Gesamtlänge',
-    'Vary one input: required length over a range': 'Eine Eingabe variieren: erforderliche Länge über einen Bereich',
     'Why read it': 'Warum lesen',
     'Why {h:,.1f} m per borehole?': 'Warum {h:,.1f} m je Sonde?',
     'year {n}': 'Jahr {n}',
