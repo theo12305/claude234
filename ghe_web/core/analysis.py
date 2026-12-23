@@ -9,9 +9,10 @@ from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
+from GHEtool import Borefield
 
 from ghe_web import i18n
-from ghe_web.core import model
+from ghe_web.core import gfunctions, model
 from ghe_web.i18n import fmt, t
 from ghe_web.inputs import SectionInput
 from ghe_web.inputs import registry as input_registry
@@ -443,11 +444,30 @@ def uniform_ground_length(result: model.SizingResult, inputs: dict[str, SectionI
 
 # ---------------------------------------------------------------- optimisation
 
+class _QueuedBorefield(Borefield):
+    """A Borefield whose sizings wait in the sizing queue (ghe_web/core/gfunctions.py) one at a time, for GHEtool's
+    layout optimisation: its trials then take turns with the sizings of other visitors instead of slowing them all
+    down (they share the CPU, so running side by side is slower for everyone)."""
+
+    def size_L3(self, *args, **kwargs):
+        with gfunctions.LOCK:
+            return super().size_L3(*args, **kwargs)
+
+    def size_L4(self, *args, **kwargs):
+        with gfunctions.LOCK:
+            return super().size_L4(*args, **kwargs)
+
+    def _calculate_temperature_profile(self, *args, **kwargs):
+        with gfunctions.LOCK:
+            return super()._calculate_temperature_profile(*args, **kwargs)
+
+
 def optimise_layout(inputs: dict[str, SectionInput], length_max: float, width_max: float, spacing_min: float,
                     spacing_max: float, depth_min: float, depth_max: float, trials: int = 60) -> pd.DataFrame:
     """Search rectangular, L, U, box and staggered fields that fit in the plot (GHEtool + optuna)."""
     from GHEtool.Methods import optimise_borefield_configuration
     bf = model.build_borefield(inputs)
+    bf.__class__ = _QueuedBorefield  # each trial through the sizing queue, so other visitors are not held up
     solutions = optimise_borefield_configuration(
         bf, l_1_max=length_max, l_2_max=width_max, b_min=spacing_min, b_max=spacing_max, b_step=0.5,
         h_min=depth_min, h_max=depth_max, nb_of_trials=trials, size_L3=True)

@@ -20,3 +20,4 @@ The parts of the page that `app.py` calls, in the order they appear on screen. T
 | `design_check.py` | the design check step                                                                    |
 | `results_tab.py`  | the 📊 Results and 🔬 Further analysis tabs (the views themselves are in `results/`)       |
 | `lazy.py`         | tabs drawn only while open (results, further analysis, Learn), keeping their widget values |
+| `warmup.py`       | after a restart: sizes the start project (`default_project.json`) and the Learn examples in the background |
