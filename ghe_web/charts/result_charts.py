@@ -28,14 +28,18 @@ def _translate_series(data: pd.DataFrame) -> pd.DataFrame:
 
 
 def _limit_rules(limits: dict, field: str = "Temperature", labels: bool = True,
-                 style: ChartStyle = DEFAULT_STYLE) -> alt.Chart | None:
+                 style: ChartStyle = DEFAULT_STYLE, inlet: bool = False) -> alt.Chart | None:
     """Dashed lines at the temperature limits, labelled on the left, with the area outside them shaded. Parts can be
-    switched off in ``style``; None when nothing is left."""
+    switched off in ``style``; None when nothing is left. ``inlet``: the chart shows the fluid entering and leaving
+    the borefield, so the lower line is the minimum heat pump outlet temperature (when there is one)."""
     if not (style.limits or style.shading):
         return None
-    bounds = pd.DataFrame({field: [limits["T_min"], limits["T_max"]],
-                           "Label": [t("min. limit {x:g} °C", x=limits["T_min"]),
-                                     t("max. limit {x:g} °C", x=limits["T_max"])]})
+    if inlet and limits.get("T_min_inlet") is not None:
+        low = (limits["T_min_inlet"], t("min. heat pump outlet {x:g} °C", x=limits["T_min_inlet"]))
+    else:
+        low = (limits["T_min"], t("min. average fluid {x:g} °C", x=limits["T_min"]))
+    bounds = pd.DataFrame({field: [low[0], limits["T_max"]],
+                           "Label": [low[1], t("max. average fluid {x:g} °C", x=limits["T_max"])]})
     base = alt.Chart(bounds)
     # light shading outside the limits: red above the maximum, blue below the minimum
     above = alt.Chart(bounds.iloc[[1]]).mark_rect(color="#ef4444", opacity=0.08).encode(
@@ -149,7 +153,8 @@ def last_year_chart(temps: pd.DataFrame, limits: dict, compact: bool = False,
     columns = style.series()
     domain = temperature_domain(temps, limits, columns)
     last = temps.tail(12).copy()
-    if not compact and "Into borefield (peak extraction)" in last:
+    supply_return = not compact and "Into borefield (peak extraction)" in last
+    if supply_return:
         kinds = [k for k, flag in (("extraction", style.peak_heat), ("injection", style.peak_cool)) if flag] or \
             ["extraction", "injection"]
         last = last[[c for c in last.columns if c.startswith(("Into", "Out of")) and any(k in c for k in kinds)]]
@@ -160,7 +165,8 @@ def last_year_chart(temps: pd.DataFrame, limits: dict, compact: bool = False,
     data = _translate_series(last.reset_index().melt("Month", var_name="Series", value_name="Temperature"))
     lines = alt.Chart(data).mark_line(point=True).encode(
         x=alt.X("Month:N", sort=month_order(), title=None, axis=alt.Axis(labelAngle=-90 if compact else 0)),
-        y=alt.Y("Temperature:Q", title=t("Mean fluid temperature [°C]") if not compact else None,
+        y=alt.Y("Temperature:Q", title=None if compact else t("Fluid temperature [°C]") if supply_return else
+                t("Mean fluid temperature [°C]"),
                 scale=alt.Scale(domain=domain, nice=False) if compact else alt.Undefined),
         color=_series_color(list(last.columns)) if not compact else
         alt.Color("Series:N", scale=alt.Scale(domain=[t(s) for s in last.columns],
@@ -168,7 +174,7 @@ def last_year_chart(temps: pd.DataFrame, limits: dict, compact: bool = False,
     )
     hover = _crosshair(last.reset_index(), "Month", "N", list(last.columns), x_title=t("Month"), sort=month_order()) \
         if style.pointer else None
-    chart = _layers(lines, _limit_rules(limits, labels=not compact, style=style), hover)
+    chart = _layers(lines, _limit_rules(limits, labels=not compact, style=style, inlet=supply_return), hover)
     return chart.properties(height=440 if compact else 380,
                             title=t("Year {n} (zoom)", n=year) if compact else t("Last year of the simulation"))
 
@@ -516,3 +522,43 @@ def borehole_map_chart(table: pd.DataFrame, colour: str) -> alt.Chart:
                  alt.Tooltip("Percent:Q" if colour == "share" else "Change:Q", format=fmt_, title=title),
                  alt.Tooltip("x:Q", format=".1f"), alt.Tooltip("y:Q", format=".1f")],
     ).properties(width=440, height=440)
+
+
+def field_positions(borefield: dict, variant: str) -> list[tuple[float, float]]:
+    """Borehole positions in m of the borefield inputs (rectangular grid or the irregular positions)."""
+    if variant == "rectangular":
+        return [(i * borefield["B_1"], j * borefield["B_2"]) for i in range(borefield["N_1"])
+                for j in range(borefield["N_2"])]
+    return [(float(x), float(y)) for x, y in borefield["points"]]
+
+
+def field_plan(used: list[tuple[float, float]], available: list[tuple[float, float]] | None = None,
+               length: float | None = None) -> alt.Chart:
+    """Small top view of the sized borefield, true to scale. ``available``: all positions entered, when the sizing
+    used only some of them (grey rings for the others)."""
+    rows = [{"x": x, "y": y, "Kind": t("Borehole")} for x, y in used]
+    taken = {(round(x, 3), round(y, 3)) for x, y in used}
+    rows += [{"x": x, "y": y, "Kind": t("Position not used")} for x, y in available or ()
+             if (round(x, 3), round(y, 3)) not in taken]
+    data = pd.DataFrame(rows)
+    span = max(float(data["x"].max() - data["x"].min()), float(data["y"].max() - data["y"].min()), 1.0)
+    pad = span * 0.08 + 1.0
+    x0, y0 = float(data["x"].min()) - pad, float(data["y"].min()) - pad
+    kinds = [t("Borehole"), t("Position not used")]
+    xs, ys = (data["x"].max() - data["x"].min()) + 2 * pad, (data["y"].max() - data["y"].min()) + 2 * pad
+    width = 300
+    height = int(max(120, min(360, width * ys / xs)))
+    # equal scale on both axes: the longer side sets the metres per pixel
+    m_per_px = max(xs / width, ys / height)
+    x_dom = [x0, x0 + width * m_per_px]
+    y_dom = [y0, y0 + height * m_per_px]
+    size = int(max(12, min(70, 2200 / max(len(data), 1))))
+    title = t("{n} boreholes", n=len(used)) + (fmt(" × {x:.1f} m", x=length) if length else "")
+    return alt.Chart(data).mark_point(filled=True, size=size).encode(
+        x=alt.X("x:Q", title="x [m]", scale=alt.Scale(domain=x_dom, nice=False)),
+        y=alt.Y("y:Q", title="y [m]", scale=alt.Scale(domain=y_dom, nice=False)),
+        color=alt.Color("Kind:N", scale=alt.Scale(domain=kinds, range=[PIPE_UP, NEUTRAL]),
+                        legend=alt.Legend(orient="top", title=None) if available else None),
+        opacity=alt.condition(alt.datum.Kind == kinds[0], alt.value(1.0), alt.value(0.45)),
+        tooltip=[alt.Tooltip("x:Q", format=".1f", title="x [m]"), alt.Tooltip("y:Q", format=".1f", title="y [m]")],
+    ).properties(width=width, height=height, title=title)

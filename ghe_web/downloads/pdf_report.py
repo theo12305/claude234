@@ -179,7 +179,8 @@ def _key_table(rows: list[tuple[str, str, str]], width: float) -> Table:
     return table
 
 
-def _input_rows(inputs: dict[str, SectionInput]) -> list[tuple[str, list[tuple[str, str]]]]:
+def _input_rows(inputs: dict[str, SectionInput], sized: bool = False) -> list[tuple[str, list[tuple[str, str]]]]:
+    """The inputs per section. ``sized``: the borehole length is the one the sizing found (``model.as_sized``)."""
     blocks = []
     for section in input_registry.sections():
         chosen = inputs.get(section.key)
@@ -213,7 +214,8 @@ def _input_rows(inputs: dict[str, SectionInput]) -> list[tuple[str, list[tuple[s
                 text = t(v)
             else:
                 text = fmt("{x}", x=v)
-            rows.append((t(p.label), f"{text} {t(p.unit)}".strip()))
+            label = t("Borehole length (sized)") if sized and (section.key, p.key) == ("borefield", "H") else t(p.label)
+            rows.append((label, f"{text} {t(p.unit)}".strip()))
         if rows:
             blocks.append((t(section.label), rows))
     return blocks
@@ -463,6 +465,7 @@ def make_pdf(result: model.SizingResult, inputs: dict[str, SectionInput], projec
     opt = options or ReportOptions()
     extras = extras or {}
     key = analysis.key_results(result, inputs)
+    shown = model.as_sized(result, inputs)  # input tables and drawings with the sized length, not the start value
     title = opt.title.strip() or project_name.strip() or t("Borefield design")
     buf = io.BytesIO()
     doc = _Doc(buf, title, opt)
@@ -507,10 +510,10 @@ def make_pdf(result: model.SizingResult, inputs: dict[str, SectionInput], projec
         story += [CondPageBreak(40 * mm), _p(t("Conclusion"), "h1"), _p(opt.conclusion)]
     if opt.inputs:
         story += [PageBreak(), _p(t("Inputs"), "h1")]
-        for heading, rows in _input_rows(inputs):
+        for heading, rows in _input_rows(shown, sized=shown is not inputs):
             story.append(KeepTogether([_p(heading, "h2"),
                                        _table(rows, [TEXT_W * 0.45, TEXT_W * 0.55], zebra=True)]))
-        drawings = _drawings(inputs, figs)
+        drawings = _drawings(shown, figs)
         if drawings:
             story += [CondPageBreak(80 * mm), _p(t("Drawings of the inputs"), "h1"), *drawings]
     doc.build(story)

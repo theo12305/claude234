@@ -113,13 +113,26 @@ def result_checks(result: model.SizingResult, inputs: dict[str, SectionInput],
     limits = inputs["limits"].values
     if v.get("margin_cold", 0) < -0.05 or v.get("margin_warm", 0) < -0.05:
         out.append(Check(PROBLEM, t("Temperature limits"),
-                         t("The fluid goes beyond the limits: lowest {lo:.1f} °C (limit {t_min:g} °C), highest "
-                           "{hi:.1f} °C (limit {t_max:g} °C). Make the boreholes longer or add boreholes.",
-                           lo=v["t_min"], t_min=limits["T_min"], hi=v["t_max"], t_max=limits["T_max"]), "borefield"))
+                         t("The average fluid temperature goes beyond the limits: lowest {lo:.1f} °C (limit {t_min:g} "
+                           "°C), highest {hi:.1f} °C (limit {t_max:g} °C). Make the boreholes longer or add "
+                           "boreholes.", lo=v["t_min"], t_min=limits["T_min"], hi=v["t_max"], t_max=limits["T_max"]),
+                         "borefield"))
     else:
         out.append(Check(FINE, t("Temperature limits"),
-                         t("The fluid stays between {lo:.1f} and {hi:.1f} °C (limits {t_min:g} and {t_max:g} °C).",
-                           lo=v["t_min"], hi=v["t_max"], t_min=limits["T_min"], t_max=limits["T_max"]), "limits"))
+                         t("The average fluid temperature stays between {lo:.1f} and {hi:.1f} °C (limits {t_min:g} "
+                           "and {t_max:g} °C).", lo=v["t_min"], hi=v["t_max"], t_min=limits["T_min"],
+                           t_max=limits["T_max"]), "limits"))
+    if "margin_inlet" in v:
+        if v["margin_inlet"] < -0.05:
+            out.append(Check(PROBLEM, t("Heat pump outlet temperature"),
+                             t("The fluid leaving the heat pump (entering the borefield) gets down to {x:.1f} °C, "
+                               "below its minimum of {limit:g} °C. Make the boreholes longer or add boreholes.",
+                               x=v["t_inlet_min"], limit=limits["T_min_inlet"]), "borefield"))
+        else:
+            out.append(Check(FINE, t("Heat pump outlet temperature"),
+                             t("The fluid leaving the heat pump (entering the borefield) stays at or above {x:.1f} °C "
+                               "(minimum {limit:g} °C).", x=v["t_inlet_min"], limit=limits["T_min_inlet"]),
+                             "limits"))
 
     if "Re" in v:
         re = v["Re"]

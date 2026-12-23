@@ -2,6 +2,10 @@
 views or a second visitor with the same inputs is instant. ``from .cache import *`` gives a view all of them."""
 from __future__ import annotations
 
+import threading
+import time
+from collections import OrderedDict
+
 import pandas as pd
 import streamlit as st
 
@@ -10,7 +14,8 @@ from ghe_web.i18n import t
 
 __all__ = ["cached_size", "cached_sensitivity", "cached_optimisation", "cached_load_optimisation",
            "cached_ground_map", "cached_sweep", "cached_uniform", "cached_borehole_map", "load_optimisation_done",
-           "sensitivity_table", "layout_table", "cached_resolved", "store_result", "result_source", "up_to_date"]
+           "sensitivity_table", "layout_table", "cached_resolved", "store_result", "result_source", "up_to_date",
+           "known_result"]
 
 
 @st.cache_resource(max_entries=8, ttl="2h", show_spinner=False)
@@ -31,11 +36,33 @@ def cached_resolved(project_json: str) -> str:
     return model.to_json(model.resolve_count(inputs))
 
 
+# Inputs calculated on this server (any visitor): inputs on the page -> (inputs sized, when). An opened project or
+# share link with the same inputs shows its result at once instead of asking to calculate again.
+_KNOWN: OrderedDict[str, tuple[str, float]] = OrderedDict()
+_KNOWN_LOCK = threading.Lock()
+KNOWN_FOR = 2 * 3600  # s, as long as cached_size keeps a result
+KNOWN_MAX = 32
+
+
 def store_result(sized_json: str, source_json: str) -> None:
     """Remembers the result and the inputs on the page it was calculated for (they differ when the number of
     boreholes was sized)."""
     st.session_state.result_json = sized_json
     st.session_state.result_for = (sized_json, source_json)
+    with _KNOWN_LOCK:
+        _KNOWN[source_json] = (sized_json, time.time())
+        _KNOWN.move_to_end(source_json)
+        while len(_KNOWN) > KNOWN_MAX:
+            _KNOWN.popitem(last=False)
+
+
+def known_result(source_json: str) -> str | None:
+    """The inputs sized for these page inputs, when they were calculated on this server in the last two hours."""
+    with _KNOWN_LOCK:
+        hit = _KNOWN.get(source_json)
+    if hit is None or time.time() - hit[1] > KNOWN_FOR:
+        return None
+    return hit[0]
 
 
 def result_source() -> str | None:

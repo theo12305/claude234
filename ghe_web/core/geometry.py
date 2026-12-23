@@ -12,6 +12,7 @@ import math
 import zipfile
 from dataclasses import dataclass, field
 
+import numpy as np
 import shapefile  # pyshp
 
 from ghe_web.i18n import t
@@ -127,6 +128,24 @@ def _degrees_to_metres(points: list[tuple[float, float]]) -> list[tuple[float, f
     lat0 = math.radians(sum(lat for _, lat in points) / len(points))
     return [(EARTH_RADIUS * math.radians(lon) * math.cos(lat0), EARTH_RADIUS * math.radians(lat))
             for lon, lat in points]
+
+
+def spread_order(points) -> list[int]:
+    """The positions in the order of farthest-point sampling: the first k of the order are k positions spread over
+    the whole field as far as possible (starting at the position farthest from the centre). Each k includes the
+    positions of k - 1, so a growing field only adds boreholes."""
+    pts = np.asarray(points, dtype=float).reshape(-1, 2)
+    if not len(pts):
+        return []
+    order = [int(np.argmax(((pts - pts.mean(axis=0)) ** 2).sum(axis=1)))]
+    dist = ((pts - pts[order[0]]) ** 2).sum(axis=1)
+    dist[order[0]] = -1.0
+    while len(order) < len(pts):
+        k = int(np.argmax(dist))
+        order.append(k)
+        dist = np.minimum(dist, ((pts - pts[k]) ** 2).sum(axis=1))
+        dist[order] = -1.0
+    return order
 
 
 def closest_pair(points: list[tuple[float, float]]) -> tuple[float, int, int] | None:

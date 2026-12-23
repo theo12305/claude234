@@ -23,6 +23,7 @@ def take_settings(text: str) -> None:
         st.session_state.pending_mode = model.saved_setting(text, "mode")
     siteplan_page.set_address(model.saved_setting(text, "address") or "")
     results_registry.load_plugin_data(model.saved_plugins(text))
+    st.session_state.opened_project = True  # calculation.show_opened_result, once the inputs are read
     st.session_state.generation += 1
 
 

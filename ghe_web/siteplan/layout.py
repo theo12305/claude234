@@ -13,6 +13,7 @@ import shapely
 from shapely.geometry import MultiPolygon, Point, Polygon
 from shapely.ops import unary_union
 
+from ghe_web.core import geometry
 from ghe_web.i18n import t
 
 TOL = 1e-6  # m; points exactly on the edge of the allowed area count as inside
@@ -214,16 +215,9 @@ def _long_edges(area, n: int):
 
 
 def _spread_subset(points, n: int):
-    """``n`` of the points, spread out as far as possible (farthest-point sampling)."""
-    pts = np.asarray(points)
-    centre = pts.mean(axis=0)
-    chosen = [int(np.argmax(((pts - centre) ** 2).sum(axis=1)))]
-    dist = ((pts - pts[chosen[0]]) ** 2).sum(axis=1)
-    while len(chosen) < n:
-        k = int(np.argmax(dist))
-        chosen.append(k)
-        dist = np.minimum(dist, ((pts - pts[k]) ** 2).sum(axis=1))
-    return [tuple(map(float, pts[k])) for k in sorted(chosen)]
+    """``n`` of the points, spread out as far as possible (farthest-point sampling), in their original order."""
+    keep = sorted(geometry.spread_order(points)[:n])
+    return [tuple(map(float, points[k])) for k in keep]
 
 
 def check(points, site: Site, rules: Rules) -> list[str]:

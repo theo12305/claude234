@@ -9,7 +9,7 @@ from ghe_web.i18n import t
 from ghe_web.inputs import registry as input_registry
 from ghe_web.page import design_check, look, steps
 from ghe_web.page.state import Page
-from ghe_web.results.cache import cached_resolved, cached_size, store_result, up_to_date
+from ghe_web.results.cache import cached_resolved, cached_size, known_result, store_result, up_to_date
 
 
 def action(page: Page) -> str:
@@ -45,8 +45,30 @@ def calculate(page: Page) -> None:
     st.rerun()
 
 
+def show_opened_result(page: Page) -> None:
+    """After a project file or share link was opened: its result when these inputs were calculated on the server
+    in the last two hours, otherwise no result of the project before (the calculate bar then asks to calculate)."""
+    if not st.session_state.pop("opened_project", False) or up_to_date(page.current_json):
+        return
+    sized_json = None if page.errors else known_result(page.current_json)
+    if sized_json is not None:
+        try:
+            cached_size(sized_json)
+        except Exception:  # noqa: BLE001 (then it is calculated as usual)
+            sized_json = None
+    st.session_state.pop("calc_error", None)
+    if sized_json is not None:
+        store_result(sized_json, page.current_json)
+        st.toast(t("Project opened with its result."), icon=":material/check_circle:")
+    else:
+        st.session_state.pop("result_json", None)
+        st.session_state.pop("result_for", None)
+        st.toast(t("Project opened. Press {action} for its result.", action=action(page)), icon=":material/info:")
+
+
 def run_if_requested(page: Page) -> None:
     """The button at the end of the last input step: calculate, or open the first step with an input error."""
+    show_opened_result(page)
     if st.session_state.pop("calc_requested", False):
         if page.errors:
             st.session_state.goto_step = steps.section_step_key(page, next(iter(page.errors)))
