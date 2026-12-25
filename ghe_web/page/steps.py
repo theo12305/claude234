@@ -4,6 +4,7 @@ from __future__ import annotations
 import streamlit as st
 
 from ghe_web import i18n
+from ghe_web.district import page as district_page
 from ghe_web.i18n import t
 from ghe_web.inputs import registry as input_registry
 from ghe_web.page import look
@@ -34,6 +35,8 @@ def labels(system: str, simple: bool) -> dict[str, str]:
     steps = {k: t(v) for k, v in labels_.items()}
     if simple:
         steps["Borehole"] = steps["Design"] = steps["Loads"]
+    if district_page.enabled():  # ticked on the start page: a step of its own, after the results
+        steps["district"] = t(district_page.STEP_LABEL)
     return steps
 
 
@@ -48,7 +51,9 @@ def follow_goto(page: Page) -> None:
         # the language or the heat source changed: the same tab, under its new label
         for code in i18n.LANGUAGES:
             with i18n.using(code):
-                match = [k for labels in (STEP_LABELS, WELL_STEP_LABELS, SIMPLE_STEP_LABELS) for k, v in labels.items()
+                match = [k for labels in (STEP_LABELS, WELL_STEP_LABELS, SIMPLE_STEP_LABELS,
+                                                         {"district": district_page.STEP_LABEL})
+                         for k, v in labels.items()
                          if t(v) == st.session_state.step]
             if match:
                 st.session_state.step = page.steps[match[0]]
@@ -81,6 +86,8 @@ def make_tabs(page: Page, grouped: dict[str, list]) -> None:
     # borehole heat exchangers: confirm the design check, then the results, then the further analysis
     page.step_names += [steps.get("check"), steps["results"], steps.get("analysis")] if steps.get("check") \
         else [steps["results"]]
+    if "district" in steps:  # district heating: separate, after everything of the heat source
+        page.step_names.append(steps["district"])
     page.step_tabs = dict(zip(page.step_names, st.tabs(page.step_names, default=steps["Site"], key="step",
                                                        on_change="rerun")))
 

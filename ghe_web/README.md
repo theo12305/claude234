@@ -15,6 +15,7 @@ own README.md with a list of its files. To change one thing, open only the folde
 | `siteplan/`   | ⓪ Site plan: parcel and buildings from the state services, borehole positions          | `page.py`  |
 | `strata/`     | ground layers from borehole logs and geological maps                                   | `page.py`  |
 | `wells/`      | groundwater wells (open loop): own model and own results page                          | `page.py`  |
+| `district/`   | district heating network: a separate step, switched on on the start page               | `page.py`  |
 | `materials/`  | material list and horizontal piping plan (hidden on the page for now)                  | `page.py`  |
 | `learn/`      | Learn mode: introduction modules, glossary, literature list, "Why this length?" cards  | `page.py`  |
 

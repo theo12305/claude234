@@ -417,6 +417,8 @@ SECTION_ICONS = {
     "checks": ("fact_check", "limit"),
     "sp_parcel": ("map", "earth"), "sp_distances": ("straighten", "limit"), "sp_buildings": ("domain", "load"),
     "sp_result": ("pin_drop", "hx"), "sp_wells": ("water_pump", "water"),
+    "dh_buildings": ("domain", "load"), "dh_network": ("hub", "hx"), "dh_laying": ("layers", "earth"),
+    "dh_details": ("tune", "hx"), "dh_result": ("task_alt", "hx"),
 }
 
 

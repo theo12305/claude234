@@ -27,6 +27,7 @@ def _drop_stale_package():
 _drop_stale_package()
 
 from ghe_web.core import model  # noqa: E402
+from ghe_web.district import page as district_page  # noqa: E402
 from ghe_web.learn import page as learn_page  # noqa: E402
 from ghe_web.page import (appbar, calculation, design_check, look, menu, project, results_tab,  # noqa: E402
                           sections, site_plan, start, steps, warmup)
@@ -74,6 +75,7 @@ sections.finish(page)
 site_plan.apply_site_plan(page)
 site_plan.apply_well_plan(page)
 site_plan.tab(page)
+district_page.tab(page)  # district heating, if ticked on the start page: its own step, apart from the heat source
 
 # Save project and share link in the menu (now that the inputs are read)
 page.address, page.plugins = siteplan_page.address(), results_registry.plugin_store()

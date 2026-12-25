@@ -6,6 +6,7 @@ import html
 import streamlit as st
 
 from ghe_web.core import model
+from ghe_web.district import page as district_page
 from ghe_web.i18n import t
 from ghe_web.inputs import SectionInput
 from ghe_web.inputs import registry as input_registry
@@ -78,6 +79,8 @@ def welcome(page: Page) -> None:
                               t("Start with {what}", what=t(label)), key=f"welcome.{key_}", width="stretch",
                               type="primary" if key_ == model.system(page.start) else "secondary",
                               on_click=choose_heat_source, args=(page, key_, hit), icon=":material/arrow_forward:")
+            st.markdown(f"<div class='lbl'>{html.escape(t('Also plan'))}</div>", unsafe_allow_html=True)
+            district_page.start_box()
         st.stop()
 
 

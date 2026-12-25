@@ -14,6 +14,8 @@ from ghe_web.i18n import fmt, t
 from ghe_web.inputs import registry as input_registry
 from ghe_web import learn  # noqa: F401 (registers the German of Learn mode)
 from ghe_web import strata  # noqa: F401 (registers the German of the ground layers panel)
+from ghe_web.district import network as district_network
+from ghe_web.district import page as district_page
 from ghe_web.materials import page as materials_page
 from ghe_web.materials import quantities as materials
 from ghe_web.page import guidance
@@ -100,6 +102,9 @@ def _data_texts() -> set[str]:
     texts |= {x for _, label, text in guidance.HEAT_SOURCES.values() for x in (label, text)}
     texts |= set(wells_page.VIEWS.values()) | set(wells_plots.COMPASS) | {"problem", "warning", "fine"}
     texts |= {text for topic, method, _ in wells_sources.SOURCES for text in (topic, method)}
+    for prop in district_network.PROPERTIES:  # district heating inputs
+        texts |= {prop.label, prop.help, prop.unit, *(o for o in prop.options if isinstance(o, str))}
+    texts |= set(district_page.COLUMNS.values()) | set(district_page.LINES.values()) | {district_page.STEP_LABEL}
     texts |= set(materials_page.TOOLS.values()) | set(materials.MANIFOLD_MODES.values()) | {"Parcel", "Building"}
     texts |= {"Drilling", "Borehole heat exchangers", "Grouting", "Horizontal piping", "Heat transfer fluid",
               "Tests and documentation", "pcs", "m", "m³", "l", "kg", "LS"}  # groups and units of the material list

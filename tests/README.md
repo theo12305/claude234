@@ -17,6 +17,7 @@
 | `test_siteplan.py`           | site plan geometry and state services                                    |
 | `test_strata.py`             | ground layer prediction                                                  |
 | `test_wells.py`              | groundwater wells against textbook results                               |
+| `test_district.py`           | district heating network against hand calculations, the separate step    |
 | `test_materials.py`          | material list and piping                                                |
 | `test_engineering.py`        | number of boreholes for a maximum length, flow rate variants, design checks, individual lengths, data sources check |
 | `test_i18n.py`               | every text has a German translation, and none is left over               |
